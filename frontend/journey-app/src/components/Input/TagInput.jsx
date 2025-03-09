@@ -35,6 +35,7 @@ const TagInput = ({ tags, setTags }) => {
               <button
                 className="hover:text-red-500"
                 onClick={() => {
+                  e.preventDefault();
                   handleRemoveTag(tag);
                 }}
               >
