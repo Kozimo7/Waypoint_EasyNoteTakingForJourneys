@@ -91,17 +91,17 @@ const AddEditNotes = ({
   return (
     <div className="relative">
       <button
-        className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 hover:bg-slate-50"
+        className="w-10 h-10 rounded-full flex items-center justify-center absolute -top-3 -right-3 hover:bg-slate-50 dark:hover:bg-slate-700"
         onClick={onClose}
       >
-        <MdClose className="text-xl text-slate-400" />
+        <MdClose className="text-xl text-slate-400 dark:text-slate-300" />
       </button>
 
       <div className="flex flex-col gap-2">
         <label className="input-label">TITLE</label>
         <input
           type="text"
-          className="text-2xl text-slate-950 outline-none"
+          className="text-2xl text-slate-950 dark:text-white outline-none bg-transparent"
           placeholder="Go to concert with friends"
           value={title}
           onChange={({ target }) => setTitle(target.value)}
@@ -112,7 +112,7 @@ const AddEditNotes = ({
         <label className="input-label">CONTENT</label>
         <textarea
           type="text"
-          className="text-sm text-slate-950 outline-none bg-slate-50 p-2 rounded"
+          className="text-sm text-slate-950 dark:text-white outline-none bg-slate-50 dark:bg-slate-700 p-2 rounded"
           placeholder="Content"
           rows={10}
           value={content}
