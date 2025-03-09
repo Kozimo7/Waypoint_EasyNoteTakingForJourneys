@@ -33,8 +33,9 @@ const TagInput = ({ tags, setTags }) => {
             <span key={index} className="flex items-center gap-2 text-sm text-slate-900 bg-slate-100 px-3 py-1 rounded">
               # {tag}
               <button
+                className="hover:text-red-500"
                 onClick={() => {
-                  handleRemoveTag;
+                  handleRemoveTag(tag);
                 }}
               >
                 <MdClose />

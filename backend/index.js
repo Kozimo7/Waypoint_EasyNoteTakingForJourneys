@@ -225,6 +225,7 @@ app.get("/get-all-notes", authentificateToken, async (req, res) => {
       error: false,
       notes,
       message: "Notes fetched successfully",
+      
     });
   } catch (error) {
     return res
