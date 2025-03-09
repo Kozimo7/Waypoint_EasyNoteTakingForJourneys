@@ -117,22 +117,22 @@ app.get("/get-user", authentificateToken, async (req, res) => {
   const { user } = req.user;
 
   const isUser = await User.findOne({
-    _id: user._id
+    _id: user._id,
   });
 
   if (!isUser) {
     return res.sendStatus(401);
   }
 
-  return res.json({ 
+  return res.json({
     user: {
       fullName: isUser.fullName,
       email: isUser.email,
       _id: isUser._id,
-      createdOn: isUser.createdOn 
+      createdOn: isUser.createdOn,
     },
-    message: ""
-    });
+    message: "",
+  });
 });
 
 // Add Note
@@ -225,7 +225,6 @@ app.get("/get-all-notes", authentificateToken, async (req, res) => {
       error: false,
       notes,
       message: "Notes fetched successfully",
-      
     });
   } catch (error) {
     return res
@@ -260,7 +259,10 @@ app.delete("/delete-note/:noteId", authentificateToken, async (req, res) => {
 });
 
 // Update isPinned value
-app.put("/update-note-pinned/:noteId", authentificateToken, async (req, res) => {
+app.put(
+  "/update-note-pinned/:noteId",
+  authentificateToken,
+  async (req, res) => {
     const noteId = req.params.noteId;
     const { isPinned } = req.body;
     const { user } = req.user;
@@ -288,6 +290,38 @@ app.put("/update-note-pinned/:noteId", authentificateToken, async (req, res) => 
     }
   }
 );
+
+// Search Notes
+app.get("/search-notes", authentificateToken, async (req, res) => {
+  const { user } = req.user;
+  const { query } = req.query;
+
+  if (!query) {
+    return res
+      .status(400)
+      .json({ error: true, message: "Search query is required" });
+  }
+
+  try {
+    const matchingNotes = await Note.find({
+      userId: user._id,
+      $or: [
+        { title: { $regex: new RegExp(query, "i") } },
+        { content: { $regex: new RegExp(query, "i") } },
+      ],
+    });
+
+    return res.json({
+      error: false,
+      notes: matchingNotes,
+      message: "Notes matching the search query fetched successfully",
+    });
+  } catch (error) {
+    return res
+      .status(500)
+      .json({ error: true, message: "Internal Server Error" });
+  }
+});
 
 app.listen(8000);
 
