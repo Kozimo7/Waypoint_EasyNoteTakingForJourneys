@@ -4,20 +4,12 @@ import NoteCard from "../../components/Cards/NoteCard";
 import Toast from "../../components/ToastMessage/Toast";
 import EmptyCard from "../../components/EmptyCard/EmptyCard";
 import { MdAdd } from "react-icons/md";
-import AddEditNotes from "./AddEditNotes";
-import Modal from "react-modal";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../utils/axiosInstance";
 import AddNotesImg from "../../assets/images/add-notes.svg";
 import noDataImg from "../../assets/images/no-notes.svg";
 
 const Home = () => {
-  const [openAddEditModal, setOpenAddEditModal] = useState({
-    isShown: false,
-    type: "add",
-    data: null,
-  });
-
   const [showToastMsg, setShowToastMsg] = useState({
     isShown: false,
     message: "",
@@ -26,17 +18,12 @@ const Home = () => {
 
   const [allNotes, setAllNotes] = useState([]);
   const [userInfo, setUserInfo] = useState(null);
-
   const [isSearch, setIsSearch] = useState(false);
-
+  const [searchTerm, setSearchTerm] = useState("");
   const navigate = useNavigate();
 
   const handleEdit = (noteDetails) => {
-    setOpenAddEditModal({
-      isShown: true,
-      data: noteDetails,
-      type: "edit",
-    });
+    navigate(`/note/${noteDetails._id}`);
   };
 
   const showToastMessage = (message, type) => {
@@ -62,7 +49,7 @@ const Home = () => {
         setUserInfo(response.data.user);
       }
     } catch (error) {
-      if (error.response.status === 401) {
+      if (error.response?.status === 401) {
         localStorage.clear();
         navigate("/login");
       }
@@ -103,12 +90,20 @@ const Home = () => {
     }
   };
 
-  // Search Notes
   const onSearchNotes = async (query) => {
     try {
+      if (!query || query.trim().length < 1) {
+        handleClearSearch();
+        return;
+      }
+      
+      setSearchTerm(query);
+      
+      const searchQuery = query.trim();
+      
       const response = await axiosInstance.get("/search-notes", {
         params: {
-          query,
+          query: searchQuery,
         },
       });
 
@@ -124,17 +119,23 @@ const Home = () => {
   // Pin Note
   const updateIsPinned = async (noteData) => {
     const noteId = noteData._id;
+    const newPinnedValue = !noteData.isPinned;
 
     try {
       const response = await axiosInstance.put(
         "/update-note-pinned/" + noteId,
         {
-          isPinned: !noteData.isPinned,
+          isPinned: newPinnedValue,
         }
       );
 
       if (response.data && response.data.note) {
-        showToastMessage("Note pinned successfully");
+        showToastMessage(
+          newPinnedValue
+            ? "Note pinned successfully"
+            : "Note unpinned successfully",
+          "pin"
+        );
         getAllNotes();
       }
     } catch (error) {
@@ -144,13 +145,18 @@ const Home = () => {
 
   const handleClearSearch = () => {
     setIsSearch(false);
+    setSearchTerm(""); 
     getAllNotes();
+  };
+
+  const handleTagClick = (tag) => {
+    setSearchTerm(tag);
+    onSearchNotes(tag);
   };
 
   useEffect(() => {
     getAllNotes();
     getUserInfo();
-    return () => {};
   }, []);
 
   return (
@@ -159,12 +165,13 @@ const Home = () => {
         userInfo={userInfo}
         onSearchNotes={onSearchNotes}
         handleClearSearch={handleClearSearch}
+        searchValue={searchTerm} 
       />
 
-      <div className="container mx-auto">
+      <div className="container mx-auto px-4">
         {allNotes.length > 0 ? (
-          <div className="grid grid-cols-3 gap-4 mt-8">
-            {allNotes.map((item, index) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+            {allNotes.map((item) => (
               <NoteCard
                 key={item._id}
                 title={item.title}
@@ -175,6 +182,7 @@ const Home = () => {
                 onEdit={() => handleEdit(item)}
                 onDelete={() => deleteNote(item)}
                 onPinNote={() => updateIsPinned(item)}
+                onTagClick={handleTagClick}
               />
             ))}
           </div>
@@ -191,46 +199,21 @@ const Home = () => {
       </div>
 
       <button
-        className="w-16 h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 absolute right-10 bottom-10"
-        onClick={() => {
-          setOpenAddEditModal({
-            isShown: true,
-            type: "add",
-            data: null,
-          });
-        }}
+        className="w-16 h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 fixed right-10 bottom-10 shadow-lg"
+        onClick={() => navigate("/note/new")}
       >
         <MdAdd className="text-white text-[32px]" />
       </button>
 
-      <Modal
-        isOpen={openAddEditModal.isShown}
-        onRequestClose={() => {}}
-        style={{
-          overlay: {
-            backgroundColor: "rgba(0,0,0,0.2)",
-          },
-        }}
-        contentLabel=""
-        className="w-[40%] max-h-3/4 bg-white dark:bg-slate-800 dark:text-white rounded-md mx-auto mt-14 p-5 overflow-scroll"
-      >
-        <AddEditNotes
-          type={openAddEditModal.type}
-          noteData={openAddEditModal.data}
-          onClose={() => {
-            setOpenAddEditModal({ isShown: false, type: "add", data: null });
-          }}
-          getAllNotes={getAllNotes}
-          showToastMessage={showToastMessage}
+      {/* Absolute positioned toast container */}
+      <div className="fixed top-7 right-4 z-50">
+        <Toast
+          isShown={showToastMsg.isShown}
+          message={showToastMsg.message}
+          type={showToastMsg.type}
+          onClose={handleCloseToast}
         />
-      </Modal>
-
-      <Toast
-        isShown={showToastMsg.isShown}
-        message={showToastMsg.message}
-        type={showToastMsg.type}
-        onClose={handleCloseToast}
-      />
+      </div>
     </>
   );
 };

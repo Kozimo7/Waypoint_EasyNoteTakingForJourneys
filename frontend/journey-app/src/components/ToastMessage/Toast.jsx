@@ -1,45 +1,57 @@
 import React, { useEffect } from "react";
-import { LuCheck } from "react-icons/lu";
-import { MdDeleteOutline } from "react-icons/md";
+import {
+  MdCheckCircle,
+  MdError,
+  MdClose,
+  MdPushPin,
+  MdCreate,
+  MdDelete,
+} from "react-icons/md";
 
 const Toast = ({ isShown, message, type, onClose }) => {
   useEffect(() => {
-    const timeoutId = setTimeout(() => {
-      onClose();
-    }, 3000);
+    if (isShown) {
+      const timeout = setTimeout(() => {
+        onClose();
+      }, 3000);
 
-    return () => {
-      clearTimeout(timeoutId);
-    };
-  }, [onClose]);
+      return () => clearTimeout(timeout);
+    }
+  }, [isShown, onClose]);
+
+  if (!isShown) return null;
+
+  const getIcon = () => {
+    switch (type) {
+      case "add":
+        return <MdCheckCircle className="text-xl text-green-500" />;
+      case "edit":
+        return <MdCreate className="text-xl text-blue-500" />;
+      case "delete":
+        return <MdDelete className="text-xl text-red-500" />;
+      case "pin":
+        return <MdPushPin className="text-xl text-amber-500" />;
+      default:
+        return <MdCheckCircle className="text-xl text-green-500" />;
+    }
+  };
+
+  const bgColor =
+    type === "delete"
+      ? "bg-red-100 dark:bg-red-900/30"
+      : "bg-slate-100 dark:bg-slate-700";
 
   return (
     <div
-      className={`absolute top-20 right-6 trasition-all duration-400 ${
-        isShown ? "opacity-100" : "opacity-0"
-      }`}
+      className={`${bgColor} border dark:border-slate-600 shadow-lg rounded-md px-4 py-3 min-w-[300px] flex items-center justify-between transition-all`}
     >
-      <div
-        className={`min-w-52 bg-white border shadow-2xl rounded-md after:w-[5px] after:h-full ${
-          type === "delete" ? "after:bg-red-500" : "after:bg-green-500"
-        }after:absolute after:left-0 after:top-0 after:rounded-l-lg`}
-      >
-        <div className="flex items-center gap-3 py-2 px-4">
-          <div
-            className={`w-10 h-10 flex items-center justify-center rounded-full ${
-              type === "delete" ? "bg-red-100" : "bg-green-50"
-            }`}
-          >
-            {type === "delete" ? (
-              <MdDeleteOutline className="text-xl text-red-500" />
-            ) : (
-              <LuCheck className="text-xl text-green-500" />
-            )}
-          </div>
-
-          <p className="text-sm text-slate-800">{message}</p>
-        </div>
+      <div className="flex items-center gap-2">
+        {getIcon()}
+        <span className="text-slate-600 dark:text-white">{message}</span>
       </div>
+      <button onClick={onClose}>
+        <MdClose className="text-slate-400 dark:text-slate-500" />
+      </button>
     </div>
   );
 };

@@ -308,6 +308,7 @@ app.get("/search-notes", authentificateToken, async (req, res) => {
       $or: [
         { title: { $regex: new RegExp(query, "i") } },
         { content: { $regex: new RegExp(query, "i") } },
+        { tags: { $in: [new RegExp(query, "i")] } } 
       ],
     });
 
