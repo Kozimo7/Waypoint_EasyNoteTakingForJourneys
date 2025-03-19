@@ -5,6 +5,8 @@ import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import TagInput from "../../components/Input/TagInput";
 import { MdDragHandle, MdSave } from "react-icons/md";
+import MapView, { extractLocationMentions } from "./MapHelper";
+import LocationModal from "../../components/Modals/LocationModal";
 
 const NotePage = () => {
   const { id } = useParams();
@@ -16,12 +18,27 @@ const NotePage = () => {
   const [isPinned, setIsPinned] = useState(false);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("map"); 
+  const [activeTab, setActiveTab] = useState("map");
+  const [showPreview, setShowPreview] = useState(false);
 
   // State for resizable panels
-  const [splitPosition, setSplitPosition] = useState(65); 
+  const [splitPosition, setSplitPosition] = useState(65);
   const [isDragging, setIsDragging] = useState(false);
   const splitPaneRef = useRef(null);
+
+  // Location-related states
+  const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
+  const [locationSuggestions, setLocationSuggestions] = useState([]);
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [showLocationModal, setShowLocationModal] = useState(false);
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const [locationSearchTerm, setLocationSearchTerm] = useState("");
+  const textareaRef = useRef(null);
+  const [cursorCoordinates, setCursorCoordinates] = useState({
+    top: 0,
+    left: 0,
+  });
+  const [currentLineHeight, setCurrentLineHeight] = useState(0);
 
   // Toast state
   const [showToastMsg, setShowToastMsg] = useState({
@@ -38,6 +55,9 @@ const NotePage = () => {
     if (isEditMode) {
       fetchNoteDetails();
     }
+
+    // Initialize Google Places autocomplete
+    loadGoogleMapsScript();
   }, [id]);
 
   useEffect(() => {
@@ -68,6 +88,17 @@ const NotePage = () => {
       document.removeEventListener("mouseup", handleMouseUp);
     };
   }, [isDragging]);
+
+  // Load Google Maps script
+  const loadGoogleMapsScript = () => {
+    if (!window.google) {
+      const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API;
+      const script = document.createElement("script");
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}&libraries=places`;
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  };
 
   const showToastMessage = (message, type = "add") => {
     setShowToastMsg({
@@ -121,7 +152,7 @@ const NotePage = () => {
     }
   };
 
-  // Handle pin toggle 
+  // Handle pin toggle
   const handlePinToggle = async (e) => {
     const pinValue = e.target.checked;
     setIsPinned(pinValue);
@@ -184,8 +215,187 @@ const NotePage = () => {
         error.response?.data?.message ||
           "Failed to save note. Please try again."
       );
+    } finally {
       setIsLoading(false);
     }
+  };
+
+  // Location-related functions
+  const handleContentChange = (e) => {
+    const newContent = e.target.value;
+    setContent(newContent);
+
+    const cursorPos = e.target.selectionStart;
+    setCursorPosition(cursorPos);
+
+    // Check if we need to show location suggestions
+    const lastAtSymbol = newContent.lastIndexOf("@", cursorPos);
+    if (
+      lastAtSymbol !== -1 &&
+      cursorPos > lastAtSymbol &&
+      (lastAtSymbol === 0 || /\s/.test(newContent[lastAtSymbol - 1]))
+    ) {
+      // Extract the search term after the @ symbol
+      const term = newContent.substring(lastAtSymbol + 1, cursorPos).trim();
+
+      // Calculate cursor position for dropdown
+      if (textareaRef.current) {
+        const textarea = textareaRef.current;
+
+        // Get the text before cursor
+        const textBeforeCursor = newContent.substring(0, cursorPos);
+
+        // Count how many lines we have before cursor
+        const lines = textBeforeCursor.split("\n");
+        const currentLineNumber = lines.length;
+
+        // Get line height (approximately)
+        const computedStyle = window.getComputedStyle(textarea);
+        const lineHeight = parseInt(computedStyle.lineHeight) || 20;
+
+        // Calculate position for dropdown
+        const verticalPadding = parseInt(computedStyle.paddingTop);
+        const top = currentLineNumber * lineHeight + verticalPadding;
+
+        // Position horizontally at the start of the current line
+        const currentLine = lines[lines.length - 1];
+        const horizontalPadding = parseInt(computedStyle.paddingLeft);
+
+        // For horizontal position, we want to position it right after the @ symbol
+        // on the current line
+        const lastAtInCurrentLine = currentLine.lastIndexOf("@");
+        const charsAfterAt =
+          lastAtInCurrentLine !== -1
+            ? currentLine.length - lastAtInCurrentLine
+            : 0;
+
+        // Calculate an approximate character width
+        const charWidth = 8; // Approximation for monospace, adjust as needed
+        const left = horizontalPadding + (lastAtInCurrentLine + 1) * charWidth;
+
+        setCursorCoordinates({ top, left });
+        setCurrentLineHeight(lineHeight);
+      }
+
+      if (term.length > 0) {
+        fetchLocationSuggestions(term);
+      } else {
+        setShowLocationSuggestions(false);
+      }
+    } else {
+      setShowLocationSuggestions(false);
+    }
+  };
+
+  const fetchLocationSuggestions = (term) => {
+    if (!window.google || !window.google.maps || !window.google.maps.places) {
+      return;
+    }
+
+    const autocompleteService =
+      new window.google.maps.places.AutocompleteService();
+    autocompleteService.getPlacePredictions(
+      {
+        input: term,
+        types: ["establishment", "geocode"],
+      },
+      (predictions, status) => {
+        if (
+          status === window.google.maps.places.PlacesServiceStatus.OK &&
+          predictions
+        ) {
+          setLocationSuggestions(predictions);
+          setShowLocationSuggestions(true);
+        } else {
+          setShowLocationSuggestions(false);
+        }
+      }
+    );
+  };
+
+  const selectLocationSuggestion = (suggestion) => {
+    if (!textareaRef.current) return;
+
+    // Find the @ symbol position
+    const lastAtSymbol = content.lastIndexOf("@", cursorPosition);
+    if (lastAtSymbol === -1) return;
+
+    // Extract just the main place name from the description
+    // This will take the text before the first comma
+    let placeName = suggestion.description.split(",")[0].trim();
+
+    // Store full description for lookup but display only place name
+    const fullDescription = suggestion.description;
+
+    // Replace the @text with the formatted location
+    const beforeText = content.substring(0, lastAtSymbol);
+    const afterText = content.substring(cursorPosition);
+    const newContent = `${beforeText}@location{${placeName}}${afterText}`;
+
+    setContent(newContent);
+    setShowLocationSuggestions(false);
+
+    // Set focus back to textarea
+    setTimeout(() => {
+      textareaRef.current.focus();
+      const newCursorPos = lastAtSymbol + `@location{${placeName}}`.length;
+      textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+    }, 10);
+  };
+
+  const handleLocationClick = (location) => {
+    setSelectedLocation(location);
+    setShowLocationModal(true);
+  };
+
+  // Function to highlight locations in the textarea
+  const renderHighlightedContent = () => {
+    if (!content) return [];
+
+    const parts = [];
+    let lastIndex = 0;
+    const regex = /@location\{([^}]+)\}/g;
+    let match;
+
+    while ((match = regex.exec(content)) !== null) {
+      // Add text before the match
+      if (match.index > lastIndex) {
+        parts.push(
+          <span key={`text-${lastIndex}`}>
+            {content.substring(lastIndex, match.index)}
+          </span>
+        );
+      }
+
+      // Add the location mention with highlight
+      parts.push(
+        <span
+          key={`loc-${match.index}`}
+          className="bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
+          onClick={() => {
+            // Find the location data
+            const locationName = match[1];
+            handleLocationClick({
+              locationName,
+              placeId: null, // Will be resolved when needed
+            });
+          }}
+        >
+          @{match[1]}
+        </span>
+      );
+
+      lastIndex = match.index + match[0].length;
+    }
+
+    // Add the remaining text
+    if (lastIndex < content.length) {
+      parts.push(
+        <span key={`text-${lastIndex}`}>{content.substring(lastIndex)}</span>
+      );
+    }
+
+    return parts;
   };
 
   return (
@@ -232,15 +442,68 @@ const NotePage = () => {
                   </label>
                 </div>
 
-                <div className="mt-4 flex-grow flex flex-col">
-                  <label className="input-label block mb-2">CONTENT</label>
-                  <textarea
-                    className="w-full flex-grow text-sm text-slate-950 dark:text-white outline-none bg-slate-50 dark:bg-slate-700 p-4 rounded"
-                    placeholder="Write your note content here..."
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    style={{ minHeight: "250px", resize: "none" }}
-                  />
+                <div className="mt-4 flex-grow flex flex-col relative">
+                  <div className="flex justify-between items-center mb-2">
+                    <label className="input-label">CONTENT</label>
+                    <button
+                      onClick={() => setShowPreview(!showPreview)}
+                      className="text-xs bg-slate-100 dark:bg-slate-600 px-2 py-1 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-500"
+                    >
+                      {showPreview ? "Edit Mode" : "Preview Mode"}
+                    </button>
+                  </div>
+
+                  <div className="flex-grow relative">
+                    {showPreview ? (
+                      <div
+                        className="w-full h-full text-sm text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-700 p-4 rounded overflow-y-auto"
+                        style={{ minHeight: "250px" }}
+                      >
+                        {renderHighlightedContent()}
+                      </div>
+                    ) : (
+                      <>
+                        <textarea
+                          ref={textareaRef}
+                          className="w-full h-full text-sm text-slate-950 dark:text-white outline-none bg-slate-50 dark:bg-slate-700 p-4 rounded"
+                          placeholder="Write your note content here... Type @ to tag places"
+                          value={content}
+                          onChange={handleContentChange}
+                          style={{ minHeight: "250px", resize: "none" }}
+                        />
+
+                        {/* Location suggestions dropdown positioned below cursor line */}
+                        {showLocationSuggestions &&
+                          locationSuggestions.length > 0 && (
+                            <div
+                              className="absolute z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
+                              style={{
+                                top: `${cursorCoordinates.top}px`,
+                                left: `${cursorCoordinates.left}px`,
+                                maxHeight: "200px",
+                                width: "280px",
+                              }}
+                            >
+                              {locationSuggestions.map((suggestion) => (
+                                <div
+                                  key={suggestion.place_id}
+                                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0"
+                                  onClick={() =>
+                                    selectLocationSuggestion(suggestion)
+                                  }
+                                >
+                                  {suggestion.description}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                      </>
+                    )}
+                  </div>
+
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    Tip: Type @ to mention a location
+                  </div>
                 </div>
 
                 <div className="mt-4 grid grid-cols-2 gap-4">
@@ -319,8 +582,11 @@ const NotePage = () => {
             {/* Tab content */}
             <div className="p-6">
               {activeTab === "map" && (
-                <div className="flex items-center justify-center h-[calc(100vh-180px)] text-slate-400 dark:text-slate-500">
-                  <p>Map view will be implemented here</p>
+                <div className="h-[calc(100vh-180px)]">
+                  <MapView
+                    content={content}
+                    onLocationClick={handleLocationClick}
+                  />
                 </div>
               )}
               {activeTab === "calendar" && (
@@ -347,6 +613,13 @@ const NotePage = () => {
           onClose={handleCloseToast}
         />
       </div>
+
+      {/* Location details modal */}
+      <LocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        location={selectedLocation}
+      />
     </>
   );
 };
