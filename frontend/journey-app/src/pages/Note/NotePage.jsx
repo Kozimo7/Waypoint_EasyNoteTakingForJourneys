@@ -5,7 +5,7 @@ import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import TagInput from "../../components/Input/TagInput";
 import { MdDragHandle, MdSave } from "react-icons/md";
-import MapView, { extractLocationMentions } from "./MapHelper";
+import MapView from "./MapHelper";
 import LocationModal from "../../components/Modals/LocationModal";
 
 const NotePage = () => {
@@ -32,7 +32,6 @@ const NotePage = () => {
   const [selectedLocation, setSelectedLocation] = useState(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [cursorPosition, setCursorPosition] = useState(0);
-  const [locationSearchTerm, setLocationSearchTerm] = useState("");
   const textareaRef = useRef(null);
   const [cursorCoordinates, setCursorCoordinates] = useState({
     top: 0,
@@ -348,7 +347,7 @@ const NotePage = () => {
     setShowLocationModal(true);
   };
 
-  // Function to highlight locations in the textarea
+  // Function to highlight locations in the textarea with preserved whitespace
   const renderHighlightedContent = () => {
     if (!content) return [];
 
@@ -358,11 +357,12 @@ const NotePage = () => {
     let match;
 
     while ((match = regex.exec(content)) !== null) {
-      // Add text before the match
+      // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
+        const textBefore = content.substring(lastIndex, match.index);
         parts.push(
-          <span key={`text-${lastIndex}`}>
-            {content.substring(lastIndex, match.index)}
+          <span key={`text-${lastIndex}`} style={{ whiteSpace: 'pre-wrap' }}>
+            {textBefore}
           </span>
         );
       }
@@ -371,14 +371,27 @@ const NotePage = () => {
       parts.push(
         <span
           key={`loc-${match.index}`}
-          className="bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
+          className="bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
           onClick={() => {
             // Find the location data
             const locationName = match[1];
+            
+            // Call handleLocationClick with the location data
             handleLocationClick({
               locationName,
               placeId: null, // Will be resolved when needed
             });
+            
+            // Get the marker from the map
+            const mapLocation = locations.find(loc => 
+              loc.locationName === locationName || loc.name === locationName
+            );
+            
+            // If found in map view, highlight it
+            if (mapLocation) {
+              setActiveTab("map");
+              handleMapLocationClick(mapLocation);
+            }
           }}
         >
           @{match[1]}
@@ -388,15 +401,30 @@ const NotePage = () => {
       lastIndex = match.index + match[0].length;
     }
 
-    // Add the remaining text
+    // Add the remaining text with whitespace preserved
     if (lastIndex < content.length) {
+      const textAfter = content.substring(lastIndex);
       parts.push(
-        <span key={`text-${lastIndex}`}>{content.substring(lastIndex)}</span>
+        <span key={`text-${lastIndex}`} style={{ whiteSpace: 'pre-wrap' }}>
+          {textAfter}
+        </span>
       );
     }
 
     return parts;
   };
+
+  // Add this function to your NotePage component to handle location clicks from text
+  const handleMapLocationClick = (location) => {
+    // We need a reference to the MapView component
+    if (mapViewRef.current && location) {
+      // Call methods on the map component to highlight the marker
+      mapViewRef.current.highlightLocation(location);
+    }
+  };
+
+  // Add this ref for the MapView component
+  const mapViewRef = useRef(null);
 
   return (
     <>
@@ -584,6 +612,7 @@ const NotePage = () => {
               {activeTab === "map" && (
                 <div className="h-[calc(100vh-180px)]">
                   <MapView
+                    ref={mapViewRef}
                     content={content}
                     onLocationClick={handleLocationClick}
                   />

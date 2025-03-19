@@ -175,10 +175,13 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                       />
                     ))}
                   </div>
+
+                  {/* Number of reviews */}
                   <span className="text-slate-600 dark:text-slate-300">
                     {placeDetails.rating.toFixed(1)} (
-                    {placeDetails.user_ratings_total || 0} reviews)
+                    {placeDetails.reviews.length || 0} reviews)
                   </span>
+                  
                 </div>
               )}
 

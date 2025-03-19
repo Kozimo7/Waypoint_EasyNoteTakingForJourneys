@@ -56,12 +56,15 @@ const TagInput = ({ tags, setTags }) => {
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
         />
-        <button
+
+        {/* <button
           className="w-8 h-8 flex items-center justify-center rounded border border-blue-700 hover:bg-blue-700 dark:border-blue-600"
           onClick={() => addNewTag()}
         >
-          <MdAdd className="text-2xl text-blue-700 hover:text-white dark:text-blue-500" />
-        </button>
+          <MdAdd className="text-2xl tex
+          t-blue-700 hover:text-white dark:text-blue-500" />
+        </button> */}
+
       </div>
     </div>
   );

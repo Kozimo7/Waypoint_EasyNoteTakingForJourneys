@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
 import {
   GoogleMap,
   useJsApiLoader,
@@ -31,12 +31,35 @@ export const extractLocationMentions = (text) => {
   }));
 };
 
-export const MapView = ({ content, onLocationClick }) => {
+export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
   const [locations, setLocations] = useState([]);
   const [selectedMarker, setSelectedMarker] = useState(null);
   const mapRef = useRef(null);
   const markersRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
+
+  // Expose methods to parent components
+  useImperativeHandle(ref, () => ({
+    // Method to highlight a location on the map
+    highlightLocation: (location) => {
+      // Find the matching marker
+      const foundLocation = locations.find(loc => 
+        loc.locationName === location.locationName || 
+        loc.name === location.locationName
+      );
+      
+      if (foundLocation) {
+        // Center map on this location
+        if (mapRef.current) {
+          mapRef.current.panTo(foundLocation.location);
+          mapRef.current.setZoom(15);
+        }
+        
+        // Call handleMarkerClick to show infoWindow and animate
+        handleMarkerClick(foundLocation);
+      }
+    }
+  }));
 
   const { isLoaded, loadError } = useJsApiLoader({
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API,
@@ -312,6 +335,9 @@ export const MapView = ({ content, onLocationClick }) => {
       ) : null}
     </div>
   );
-};
+});
+
+// Remember to set displayName for forwardRef component
+MapView.displayName = 'MapView';
 
 export default MapView;
