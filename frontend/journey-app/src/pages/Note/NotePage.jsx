@@ -48,6 +48,9 @@ const NotePage = () => {
 
   const isEditMode = id !== "new";
 
+  // Add this at the top of your component with other state declarations
+  const [previewKey, setPreviewKey] = useState(0);
+
   useEffect(() => {
     getUserInfo();
 
@@ -87,6 +90,14 @@ const NotePage = () => {
       document.removeEventListener("mouseup", handleMouseUp);
     };
   }, [isDragging]);
+
+  // Add this useEffect after your other useEffects
+  useEffect(() => {
+    // Force preview content to re-render when route information changes
+    if (mapViewRef.current?.getRouteInformation()) {
+      setPreviewKey(prevKey => prevKey + 1);
+    }
+  }, []);
 
   // Load Google Maps script
   const loadGoogleMapsScript = () => {
@@ -355,6 +366,13 @@ const NotePage = () => {
     let lastIndex = 0;
     const regex = /@location\{([^}]+)\}/g;
     let match;
+    
+    // Get route information if available
+    const routeInfo = mapViewRef.current?.getRouteInformation?.();
+
+    // First, extract all locations to find sequence
+    const locationMatches = [...content.matchAll(regex)];
+    const locationNames = locationMatches.map(match => match[1]);
 
     while ((match = regex.exec(content)) !== null) {
       // Add text before the match with whitespace preserved
@@ -382,21 +400,41 @@ const NotePage = () => {
               placeId: null, // Will be resolved when needed
             });
             
-            // Get the marker from the map
-            const mapLocation = locations.find(loc => 
-              loc.locationName === locationName || loc.name === locationName
-            );
+            // Switch to map tab and highlight the location
+            setActiveTab("map");
             
-            // If found in map view, highlight it
-            if (mapLocation) {
-              setActiveTab("map");
-              handleMapLocationClick(mapLocation);
-            }
+            // Use a slight delay to ensure the map is rendered before trying to highlight
+            setTimeout(() => {
+              if (mapViewRef.current) {
+                mapViewRef.current.highlightLocation({ locationName });
+              }
+            }, 100);
           }}
         >
           @{match[1]}
         </span>
       );
+
+      // Check if this location has route information to the next one
+      if (routeInfo && routeInfo.legs) {
+        const currentLocationIndex = locationNames.findIndex(name => name === match[1]);
+        
+        // If this isn't the last location, show route info to the next location
+        if (currentLocationIndex < locationNames.length - 1 && currentLocationIndex !== -1) {
+          const routeLeg = routeInfo.legs[currentLocationIndex];
+          
+          if (routeLeg) {
+            parts.push(
+              <span
+                key={`route-${match.index}`}
+                className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
+              >
+                → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
+              </span>
+            );
+          }
+        }
+      }
 
       lastIndex = match.index + match[0].length;
     }
@@ -408,6 +446,20 @@ const NotePage = () => {
         <span key={`text-${lastIndex}`} style={{ whiteSpace: 'pre-wrap' }}>
           {textAfter}
         </span>
+      );
+    }
+
+    // Add total route information at the end if available
+    if (routeInfo && routeInfo.total && locationNames.length >= 2) {
+      parts.push(
+        <div key="route-summary" className="mt-4 p-3 bg-green-50 dark:bg-green-900/10 rounded-md border border-green-200 dark:border-green-900/30">
+          <h4 className="text-sm font-medium text-green-700 dark:text-green-500">
+            Total Route: {locationNames[0]} → {locationNames[locationNames.length - 1]}
+          </h4>
+          <p className="text-sm text-green-600 dark:text-green-400">
+            Distance: {routeInfo.total.distance} • Time: {routeInfo.total.duration}
+          </p>
+        </div>
       );
     }
 
@@ -425,6 +477,17 @@ const NotePage = () => {
 
   // Add this ref for the MapView component
   const mapViewRef = useRef(null);
+
+  // Handle route changes from MapView component - update this function
+  const handleRouteChange = (routeCreated) => {
+    // If a route was created, show preview mode
+    if (!showPreview) {
+      setShowPreview(true);
+    }
+    
+    // Force re-render of preview content
+    setPreviewKey(prevKey => prevKey + 1);
+  };
 
   return (
     <>
@@ -484,6 +547,7 @@ const NotePage = () => {
                   <div className="flex-grow relative">
                     {showPreview ? (
                       <div
+                        key={previewKey}
                         className="w-full h-full text-sm text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-700 p-4 rounded overflow-y-auto"
                         style={{ minHeight: "250px" }}
                       >
@@ -615,6 +679,7 @@ const NotePage = () => {
                     ref={mapViewRef}
                     content={content}
                     onLocationClick={handleLocationClick}
+                    onRouteChange={handleRouteChange}
                   />
                 </div>
               )}

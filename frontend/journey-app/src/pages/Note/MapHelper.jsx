@@ -4,9 +4,11 @@ import {
   useJsApiLoader,
   Marker,
   InfoWindow,
+  DirectionsRenderer,
 } from "@react-google-maps/api";
+import { MdDirections } from "react-icons/md";
 
-const libraries = ["places"];
+const libraries = ["places", "directions"];
 const mapContainerStyle = {
   width: "100%",
   height: "100%",
@@ -31,12 +33,35 @@ export const extractLocationMentions = (text) => {
   }));
 };
 
-export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
+// Helper to calculate route between two locations
+export const calculateRoute = async (origin, destination) => {
+  if (!window.google || !origin || !destination) return null;
+  
+  const directionsService = new window.google.maps.DirectionsService();
+  
+  try {
+    const result = await directionsService.route({
+      origin,
+      destination,
+      travelMode: window.google.maps.TravelMode.DRIVING,
+    });
+    
+    return result;
+  } catch (error) {
+    console.error("Error calculating route:", error);
+    return null;
+  }
+};
+
+export const MapView = forwardRef(({ content, onLocationClick, onRouteChange }, ref) => {
   const [locations, setLocations] = useState([]);
   const [selectedMarker, setSelectedMarker] = useState(null);
   const mapRef = useRef(null);
   const markersRef = useRef({});
   const [mapReady, setMapReady] = useState(false);
+  const [routeData, setRouteData] = useState(null);
+  const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
+  const [routeInfo, setRouteInfo] = useState(null);
 
   // Expose methods to parent components
   useImperativeHandle(ref, () => ({
@@ -58,6 +83,10 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
         // Call handleMarkerClick to show infoWindow and animate
         handleMarkerClick(foundLocation);
       }
+    },
+    // Get route information between locations
+    getRouteInformation: () => {
+      return routeInfo;
     }
   }));
 
@@ -122,6 +151,9 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
       Promise.all(promises).then((updatedLocations) => {
         const validLocations = updatedLocations.filter((loc) => loc.location);
         setLocations(validLocations);
+        // Clear any previous routes when locations change
+        setRouteData(null);
+        setRouteInfo(null);
 
         // Center map on the valid locations
         if (validLocations.length > 0 && mapRef.current) {
@@ -137,8 +169,112 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
       });
     } else {
       setLocations([]);
+      setRouteData(null);
+      setRouteInfo(null);
     }
   }, [content, isLoaded, mapReady]);
+
+  // Calculate route between locations
+  const calculateRouteForLocations = async () => {
+    if (locations.length < 2) {
+      alert("You need at least two locations to create a route");
+      return;
+    }
+
+    setIsCalculatingRoute(true);
+
+    try {
+      // For multiple locations, we'll create a route that visits them in order
+      const origin = locations[0].location;
+      const destination = locations[locations.length - 1].location;
+      
+      // Create waypoints for locations in between (if any)
+      const waypoints = locations.slice(1, -1).map(loc => ({
+        location: loc.location,
+        stopover: true
+      }));
+      
+      const directionsService = new window.google.maps.DirectionsService();
+      
+      const result = await directionsService.route({
+        origin,
+        destination,
+        waypoints,
+        travelMode: window.google.maps.TravelMode.DRIVING,
+        optimizeWaypoints: false, // Keep the order as mentioned in the note
+      });
+      
+      if (result.status === "OK") {
+        // Store route for rendering
+        setRouteData(result);
+        
+        // Extract route information (distance, duration)
+        const route = result.routes[0];
+        let totalDistance = 0;
+        let totalDuration = 0;
+        
+        route.legs.forEach((leg) => {
+          totalDistance += leg.distance.value;
+          totalDuration += leg.duration.value;
+        });
+        
+        // Create location pairings and individual leg info
+        const routeLegs = route.legs.map((leg, idx) => {
+          const startLoc = idx === 0 ? locations[0] : locations[idx];
+          const endLoc = locations[idx + 1];
+          
+          return {
+            from: startLoc.name || startLoc.locationName,
+            to: endLoc.name || endLoc.locationName,
+            distance: leg.distance.text,
+            duration: leg.duration.text,
+          };
+        });
+        
+        // Format total distance and duration
+        const formattedTotalDistance = (totalDistance / 1000).toFixed(1) + " km";
+        const formattedTotalDuration = formatDuration(totalDuration);
+        
+        const routeInfoData = {
+          legs: routeLegs,
+          total: {
+            distance: formattedTotalDistance,
+            duration: formattedTotalDuration
+          }
+        };
+        
+        setRouteInfo(routeInfoData);
+        
+        // Fit map to show the entire route
+        if (mapRef.current && route.bounds) {
+          mapRef.current.fitBounds(route.bounds);
+        }
+        
+        // Add a small delay before notifying parent to ensure state is updated
+        setTimeout(() => {
+          if (onRouteChange) {
+            onRouteChange(true);
+          }
+        }, 50);
+      }
+    } catch (error) {
+      console.error("Error calculating route:", error);
+      alert("Could not calculate route between these locations");
+    } finally {
+      setIsCalculatingRoute(false);
+    }
+  };
+  
+  // Helper function to format duration in seconds to hours and minutes
+  const formatDuration = (seconds) => {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    
+    if (hours > 0) {
+      return `${hours} hr ${minutes} min`;
+    }
+    return `${minutes} min`;
+  };
 
   // Fit map to show all markers
   const fitMapBounds = useCallback((locationsToFit) => {
@@ -183,6 +319,24 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
         marker.setAnimation(null);
       }, 1500);
     }
+  };
+
+  // Clear the current route
+  const clearRoute = () => {
+    setRouteData(null);
+    setRouteInfo(null);
+    
+    // Reset the map view to show all markers
+    if (locations.length > 0) {
+      fitMapBounds(locations);
+    }
+    
+    // Add a small delay before notifying parent
+    setTimeout(() => {
+      if (onRouteChange) {
+        onRouteChange(false);
+      }
+    }, 50);
   };
 
   if (loadError)
@@ -242,12 +396,17 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
                 }
               }}
               animation={window.google.maps.Animation.DROP}
+              label={{
+                text: `${idx + 1}`,
+                color: "#00008B",
+                fontWeight: "bold",
+              }}
               icon={{
                 path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
                 fillColor: "#3B82F6",
                 fillOpacity: 1,
                 strokeWeight: 2,
-                strokeColor: "#FFFFFF",
+                strokeColor: "#00008B",
                 scale: 1.5,
                 anchor: new window.google.maps.Point(12, 24),
               }}
@@ -286,17 +445,79 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
               </div>
             </InfoWindow>
           )}
+
+          {/* Render the route if available */}
+          {routeData && (
+            <DirectionsRenderer
+              directions={routeData}
+              options={{
+                polylineOptions: {
+                  strokeColor: "#22c55e", // Green color for route
+                  strokeWeight: 5,
+                },
+                suppressMarkers: true, // We already have our own markers
+              }}
+            />
+          )}
         </GoogleMap>
       </div>
 
       {/* Location list below map for quick access */}
       {locations.length > 0 ? (
         <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
-          <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500">
+          <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex justify-between items-center">
             <h3 className="font-medium text-sm dark:text-white">
               Mentioned Locations ({locations.length})
             </h3>
+
+            {locations.length <= 1 && (
+              <h3 className="font-small text-sm dark:text-white text-slate-400">
+                Add more locations to create a route
+              </h3>
+            )}
+
+            {locations.length >= 2 && (
+              <div className="flex items-center gap-2">
+                {routeData ? (
+                  <button
+                    onClick={clearRoute}
+                    className="text-xs px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                  >
+                    Clear Route
+                  </button>
+                ) : (
+                  <button
+                    onClick={calculateRouteForLocations}
+                    disabled={isCalculatingRoute}
+                    className="flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
+                  >
+                    <MdDirections className="text-sm" />
+                    {isCalculatingRoute ? "Calculating..." : "Create Route"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
+
+          {/* Route summary section */}
+          {routeInfo && (
+            <div className="p-3 bg-green-50 dark:bg-green-900/20 border-b dark:border-slate-700">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h4 className="text-sm font-medium text-green-700 dark:text-green-400">
+                    Route: {locations[0].name || locations[0].locationName} →{" "}
+                    {locations[locations.length - 1].name ||
+                      locations[locations.length - 1].locationName}
+                  </h4>
+                  <p className="text-xs text-green-600 dark:text-green-500 mt-1">
+                    Total: {routeInfo.total.distance} (
+                    {routeInfo.total.duration})
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
             {locations.map((location, idx) => (
               <li
@@ -314,7 +535,7 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
                 <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
                   {idx + 1}
                 </span>
-                <div>
+                <div className="flex-grow">
                   <span className="text-sm dark:text-white font-medium">
                     {location.name || location.locationName}
                   </span>
@@ -324,6 +545,18 @@ export const MapView = forwardRef(({ content, onLocationClick }, ref) => {
                     </p>
                   )}
                 </div>
+
+                {/* Show leg information if route is calculated */}
+                {routeInfo && idx < locations.length - 1 && (
+                  <div className="text-right ml-2">
+                    <div className="text-xs text-green-600 dark:text-green-500">
+                      {routeInfo.legs[idx].distance}
+                    </div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {routeInfo.legs[idx].duration}
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
