@@ -247,10 +247,10 @@ const NotePage = () => {
   const handleContentChange = (e) => {
     const newContent = e.target.value;
     setContent(newContent);
-  
+
     const cursorPos = e.target.selectionStart;
     setCursorPosition(cursorPos);
-  
+
     // Check if user just pressed Enter or added a new line
     const prevChar = cursorPos > 0 ? newContent[cursorPos - 1] : "";
     if (prevChar === "\n") {
@@ -261,7 +261,7 @@ const NotePage = () => {
       setShowTimePicker(false);
       return;
     }
-    
+
     // Check if we just typed a space after a closing bracket to close popups
     if (prevChar === " ") {
       const textBeforeCursor = newContent.substring(0, cursorPos - 1);
@@ -275,36 +275,43 @@ const NotePage = () => {
         return;
       }
     }
-  
+
     // Extract the text from the current line up to the cursor
     const textBeforeCursor = newContent.substring(0, cursorPos);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
-  
+
     // Check if we have any complete tags in the current line
-    const completedTags = currentLine.match(/(@location\{[^}]+\}|!date\{[^}]+\}|#time\{[^}]+\})/g);
-    
+    const completedTags = currentLine.match(
+      /(@location\{[^}]+\}|!date\{[^}]+\}|#time\{[^}]+\})/g
+    );
+
     // Check for location mentions (@)
     const atIndex = currentLine.lastIndexOf("@");
     if (atIndex !== -1 && cursorPos > currentLineStart + atIndex) {
       // Check if we're inside a completed tag
-      const textFromSymbolToCursor = currentLine.substring(atIndex, currentLine.length);
-      const hasCompleteBrackets = textFromSymbolToCursor.includes('{') && textFromSymbolToCursor.includes('}');
-      
+      const textFromSymbolToCursor = currentLine.substring(
+        atIndex,
+        currentLine.length
+      );
+      const hasCompleteBrackets =
+        textFromSymbolToCursor.includes("{") &&
+        textFromSymbolToCursor.includes("}");
+
       if (hasCompleteBrackets) {
         // If we're typing after a completed tag, don't show suggestions
         setShowLocationSuggestions(false);
         setSuggestionType(null);
         return;
       }
-      
+
       const term = currentLine.substring(atIndex + 1).trim();
       calculateCursorPosition(
         newContent,
         cursorPos,
         currentLineStart + atIndex
       );
-  
+
       if (term.length > 0) {
         fetchLocationSuggestions(term);
         setShowLocationSuggestions(true);
@@ -316,28 +323,36 @@ const NotePage = () => {
       }
       return;
     }
-  
+
     // Check for date mentions (!)
     const exclamationIndex = currentLine.lastIndexOf("!");
-    if (exclamationIndex !== -1 && cursorPos > currentLineStart + exclamationIndex) {
+    if (
+      exclamationIndex !== -1 &&
+      cursorPos > currentLineStart + exclamationIndex
+    ) {
       // Check if we're inside a completed tag
-      const textFromSymbolToCursor = currentLine.substring(exclamationIndex, currentLine.length);
-      const hasCompleteBrackets = textFromSymbolToCursor.includes('{') && textFromSymbolToCursor.includes('}');
-      
+      const textFromSymbolToCursor = currentLine.substring(
+        exclamationIndex,
+        currentLine.length
+      );
+      const hasCompleteBrackets =
+        textFromSymbolToCursor.includes("{") &&
+        textFromSymbolToCursor.includes("}");
+
       if (hasCompleteBrackets) {
         // If we're typing after a completed tag, don't show suggestions
         setShowDatePicker(false);
         setSuggestionType(null);
         return;
       }
-      
+
       const term = currentLine.substring(exclamationIndex + 1).trim();
       calculateCursorPosition(
         newContent,
         cursorPos,
         currentLineStart + exclamationIndex
       );
-  
+
       if (term.length >= 0) {
         // Instead of suggestions, show the calendar
         setShowLocationSuggestions(false);
@@ -349,28 +364,33 @@ const NotePage = () => {
       }
       return;
     }
-  
+
     // Check for time mentions (#)
     const hashIndex = currentLine.lastIndexOf("#");
     if (hashIndex !== -1 && cursorPos > currentLineStart + hashIndex) {
       // Check if we're inside a completed tag
-      const textFromSymbolToCursor = currentLine.substring(hashIndex, currentLine.length);
-      const hasCompleteBrackets = textFromSymbolToCursor.includes('{') && textFromSymbolToCursor.includes('}');
-      
+      const textFromSymbolToCursor = currentLine.substring(
+        hashIndex,
+        currentLine.length
+      );
+      const hasCompleteBrackets =
+        textFromSymbolToCursor.includes("{") &&
+        textFromSymbolToCursor.includes("}");
+
       if (hasCompleteBrackets) {
         // If we're typing after a completed tag, don't show suggestions
         setShowTimePicker(false);
         setSuggestionType(null);
         return;
       }
-      
+
       const term = currentLine.substring(hashIndex + 1).trim();
       calculateCursorPosition(
         newContent,
         cursorPos,
         currentLineStart + hashIndex
       );
-  
+
       if (term.length >= 0) {
         // Instead of suggestions, show the time picker
         setShowLocationSuggestions(false);
@@ -382,7 +402,7 @@ const NotePage = () => {
       }
       return;
     }
-  
+
     // If we got here, no suggestions should be shown
     setShowLocationSuggestions(false);
     setSuggestionType(null);
@@ -766,7 +786,8 @@ const NotePage = () => {
     // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
-      const newCursorPos = absoluteExclamationPosition + `!date{${selectedDate}}`.length;
+      const newCursorPos =
+        absoluteExclamationPosition + `!date{${selectedDate}}`.length;
       textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
     }, 10);
   };
@@ -796,7 +817,8 @@ const NotePage = () => {
     // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
-      const newCursorPos = absoluteHashPosition + `#time{${selectedTime}}`.length;
+      const newCursorPos =
+        absoluteHashPosition + `#time{${selectedTime}}`.length;
       textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
     }, 10);
   };
@@ -917,36 +939,6 @@ const NotePage = () => {
                             </div>
                           )}
 
-                        {/* Date picker dropdown positioned below cursor line */}
-                        {showDatePicker && (
-                          <div
-                            className="absolute z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
-                            style={{
-                              top: `${cursorCoordinates.top}px`,
-                              left: `${cursorCoordinates.left}px`,
-                              maxHeight: "200px",
-                              width: "280px",
-                            }}
-                          >
-                            <DatePicker onSelect={handleDateSelect} />
-                          </div>
-                        )}
-
-                        {/* Time picker dropdown positioned below cursor line */}
-                        {showTimePicker && (
-                          <div
-                            className="absolute z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
-                            style={{
-                              top: `${cursorCoordinates.top}px`,
-                              left: `${cursorCoordinates.left}px`,
-                              maxHeight: "200px",
-                              width: "280px",
-                            }}
-                          >
-                            <TimePicker onSelect={handleTimeSelect} />
-                          </div>
-                        )}
-
                         {/* Date picker popup */}
                         <DatePicker
                           isOpen={showDatePicker}
@@ -1045,7 +1037,7 @@ const NotePage = () => {
             </div>
 
             {/* Tab content */}
-            <div className="p-6"></div>
+            <div className="p-2">
               {activeTab === "map" && (
                 <div className="h-[calc(100vh-180px)]">
                   <MapView
@@ -1069,6 +1061,7 @@ const NotePage = () => {
             </div>
           </div>
         </div>
+      </div>
 
       {/* Toast positioned with higher z-index */}
       <div className="fixed top-8 right-8 z-50">
