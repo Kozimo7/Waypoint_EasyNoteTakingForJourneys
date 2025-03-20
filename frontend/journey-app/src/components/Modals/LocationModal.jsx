@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { IoClose } from "react-icons/io5";
 import {
   FaGlobe,
@@ -12,6 +12,7 @@ import {
 const LocationModal = ({ isOpen, onClose, location }) => {
   const [placeDetails, setPlaceDetails] = useState(null);
   const [loading, setLoading] = useState(true);
+  const modalRef = useRef(null);
 
   useEffect(() => {
     if (isOpen && location) {
@@ -25,6 +26,23 @@ const LocationModal = ({ isOpen, onClose, location }) => {
       }
     };
   }, [isOpen, location]);
+
+  // Add click outside handler
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (modalRef.current && !modalRef.current.contains(event.target)) {
+        onClose();
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen, onClose]);
 
   const fetchPlaceDetails = () => {
     if (!window.google || !location) {
@@ -119,7 +137,10 @@ const LocationModal = ({ isOpen, onClose, location }) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div 
+        ref={modalRef}
+        className="bg-white dark:bg-slate-800 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+      >
         <div className="sticky top-0 z-10 flex justify-between items-center p-4 border-b dark:border-slate-700 bg-white dark:bg-slate-800">
           <h2 className="text-xl font-medium dark:text-white">
             {loading
