@@ -20,6 +20,10 @@ const noteSchema = new Schema({
     type: Boolean,
     default: false,
   },
+  colorIndex: {
+    type: Number,
+    default: 0,
+  },
   userId: {
     type: String,
     required: true,

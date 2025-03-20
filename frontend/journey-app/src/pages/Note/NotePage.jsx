@@ -50,6 +50,7 @@ const NotePage = () => {
 
   // Add this at the top of your component with other state declarations
   const [previewKey, setPreviewKey] = useState(0);
+  const [colorIndex, setColorIndex] = useState(0);
 
   useEffect(() => {
     getUserInfo();
@@ -151,6 +152,7 @@ const NotePage = () => {
           setContent(note.content);
           setTags(note.tags || []);
           setIsPinned(note.isPinned || false);
+          setColorIndex(typeof note.colorIndex === 'number' ? note.colorIndex : 0);
         } else {
           navigate("/dashboard");
         }
@@ -203,6 +205,7 @@ const NotePage = () => {
         content,
         tags,
         isPinned,
+        colorIndex,
       };
 
       let response;

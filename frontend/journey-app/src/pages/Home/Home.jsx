@@ -3,6 +3,7 @@ import Navbar from "../../components/Navbar/Navbar";
 import NoteCard from "../../components/Cards/NoteCard";
 import Toast from "../../components/ToastMessage/Toast";
 import EmptyCard from "../../components/EmptyCard/EmptyCard";
+import ConfirmationModal from "../../components/Modals/ConfirmationModal";
 import { MdAdd } from "react-icons/md";
 import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../utils/axiosInstance";
@@ -21,6 +22,10 @@ const Home = () => {
   const [isSearch, setIsSearch] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const navigate = useNavigate();
+  
+  // State for delete confirmation modal
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [noteToDelete, setNoteToDelete] = useState(null);
 
   const handleEdit = (noteDetails) => {
     navigate(`/note/${noteDetails._id}`);
@@ -62,16 +67,29 @@ const Home = () => {
       const response = await axiosInstance.get("/get-all-notes");
 
       if (response.data && response.data.notes) {
-        setAllNotes(response.data.notes);
+        // Initialize notes with color information
+        const notesWithColors = response.data.notes.map(note => ({
+          ...note,
+          colorIndex: note.colorIndex || 0 // Use existing color or default to 0
+        }));
+        setAllNotes(notesWithColors);
       }
     } catch (error) {
       console.log("An unexpected error occurred. Please try again.");
     }
   };
 
+  // Handle Delete button click
+  const handleDeleteClick = (noteData) => {
+    setNoteToDelete(noteData);
+    setShowDeleteModal(true);
+  };
+
   // Delete Note
-  const deleteNote = async (data) => {
-    const noteId = data._id;
+  const deleteNote = async () => {
+    if (!noteToDelete) return;
+    
+    const noteId = noteToDelete._id;
     try {
       const response = await axiosInstance.delete("/delete-note/" + noteId);
 
@@ -87,6 +105,38 @@ const Home = () => {
       ) {
         console.log("An unexpected error occurred. Please try again.");
       }
+    } finally {
+      setNoteToDelete(null);
+    }
+  };
+
+  // Update note color
+  const updateNoteColor = async (noteData, colorIndex) => {
+    const noteId = noteData._id;
+    try {
+      // First update locally for immediate UI feedback
+      const updatedNotes = allNotes.map(note => {
+        if (note._id === noteId) {
+          return { ...note, colorIndex };
+        }
+        return note;
+      });
+      setAllNotes(updatedNotes);
+      
+      // Then update on the server
+      // This assumes you'll add a colorIndex field to your note schema
+      // and create a backend endpoint to handle this update
+      await axiosInstance.put(`/edit-note/${noteId}`, {
+        colorIndex,
+        title: noteData.title,
+        content: noteData.content,
+        tags: noteData.tags,
+        isPinned: noteData.isPinned
+      });
+    } catch (error) {
+      console.log("Failed to update note color:", error);
+      // Revert to original state if there's an error
+      getAllNotes();
     }
   };
 
@@ -109,7 +159,12 @@ const Home = () => {
 
       if (response.data && response.data.notes) {
         setIsSearch(true);
-        setAllNotes(response.data.notes);
+        // Maintain color information
+        const notesWithColors = response.data.notes.map(note => ({
+          ...note,
+          colorIndex: note.colorIndex || 0
+        }));
+        setAllNotes(notesWithColors);
       }
     } catch (error) {
       console.log(error);
@@ -177,12 +232,14 @@ const Home = () => {
                 title={item.title}
                 date={item.createdOn}
                 content={item.content}
-                tags={item.tags}
+                tags={item.tags || []}
                 isPinned={item.isPinned}
+                colorIndex={item.colorIndex || 0}
                 onEdit={() => handleEdit(item)}
-                onDelete={() => deleteNote(item)}
+                onDelete={() => handleDeleteClick(item)}
                 onPinNote={() => updateIsPinned(item)}
                 onTagClick={handleTagClick}
+                onColorChange={(colorIndex) => updateNoteColor(item, colorIndex)}
               />
             ))}
           </div>
@@ -205,7 +262,7 @@ const Home = () => {
         <MdAdd className="text-white text-[32px]" />
       </button>
 
-      {/* Absolute positioned toast container */}
+      {/* Toast notification */}
       <div className="fixed top-7 right-4 z-50">
         <Toast
           isShown={showToastMsg.isShown}
@@ -214,6 +271,15 @@ const Home = () => {
           onClose={handleCloseToast}
         />
       </div>
+      
+      {/* Delete confirmation modal */}
+      <ConfirmationModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={deleteNote}
+        title="Delete Note"
+        message="Are you sure you want to delete this note? This action cannot be undone."
+      />
     </>
   );
 };

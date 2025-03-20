@@ -137,7 +137,7 @@ app.get("/get-user", authentificateToken, async (req, res) => {
 
 // Add Note
 app.post("/add-note", authentificateToken, async (req, res) => {
-  const { title, content, tags } = req.body;
+  const { title, content, tags, isPinned, colorIndex } = req.body;
   const { user } = req.user;
 
   if (!title) {
@@ -155,6 +155,8 @@ app.post("/add-note", authentificateToken, async (req, res) => {
       title,
       content,
       tags: tags || [],
+      isPinned: isPinned || false,
+      colorIndex: colorIndex || 0, // Add this line to include colorIndex
       userId: user._id,
     });
 
@@ -171,10 +173,10 @@ app.post("/add-note", authentificateToken, async (req, res) => {
 // Edit Note
 app.put("/edit-note/:noteId", authentificateToken, async (req, res) => {
   const noteId = req.params.noteId;
-  const { title, content, tags, isPinned } = req.body;
+  const { title, content, tags, isPinned, colorIndex } = req.body;
   const { user } = req.user;
 
-  if (!title && !content && !tags) {
+  if (!title && !content && !tags && isPinned === undefined && colorIndex === undefined) {
     return res
       .status(400)
       .json({ error: true, message: "No changes provided" });
@@ -196,8 +198,11 @@ app.put("/edit-note/:noteId", authentificateToken, async (req, res) => {
     if (tags) {
       note.tags = tags;
     }
-    if (isPinned) {
+    if (isPinned !== undefined) {
       note.isPinned = isPinned;
+    }
+    if (colorIndex !== undefined) {
+      note.colorIndex = colorIndex;
     }
 
     await note.save();
