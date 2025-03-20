@@ -570,7 +570,4 @@ export const MapView = forwardRef(({ content, onLocationClick, onRouteChange }, 
   );
 });
 
-// Remember to set displayName for forwardRef component
-MapView.displayName = 'MapView';
-
 export default MapView;

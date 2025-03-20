@@ -5,7 +5,6 @@ import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import TagInput from "../../components/Input/TagInput";
 import { MdDragHandle, MdSave } from "react-icons/md";
-import MapView from "./MapHelper";
 import LocationModal from "../../components/Modals/LocationModal";
 import {
   MdOutlineLocationOn,
@@ -14,6 +13,9 @@ import {
 } from "react-icons/md";
 import DatePicker from "../../components/Pickers/DatePicker";
 import TimePicker from "../../components/Pickers/TimePicker";
+import MapView from "../../components/SidePanel/Map/MapView";
+import CalendarView from "../../components/SidePanel/Calendar/CalendarView";
+import ChatView from "../../components/SidePanel/Chat/ChatView";
 
 const NotePage = () => {
   const { id } = useParams();
@@ -80,8 +82,8 @@ const NotePage = () => {
       const newSplitPosition =
         ((e.clientX - containerRect.left) / containerRect.width) * 100;
 
-      // Limit the split position between 25% and 75%
-      if (newSplitPosition >= 25 && newSplitPosition <= 75) {
+      // Limit the split position between 40% and 60%
+      if (newSplitPosition >= 40 && newSplitPosition <= 60) {
         setSplitPosition(newSplitPosition);
       }
     };
@@ -1049,13 +1051,13 @@ const NotePage = () => {
                 </div>
               )}
               {activeTab === "calendar" && (
-                <div className="flex items-center justify-center h-[calc(100vh-180px)] text-slate-400 dark:text-slate-500">
-                  <p>Calendar view will be implemented here</p>
+                <div className="h-[calc(100vh-180px)]">
+                  <CalendarView content={content} />
                 </div>
               )}
               {activeTab === "chat" && (
-                <div className="flex items-center justify-center h-[calc(100vh-180px)] text-slate-400 dark:text-slate-500">
-                  <p>Chat functionality will be implemented here</p>
+                <div className="h-[calc(100vh-180px)]">
+                  <ChatView />
                 </div>
               )}
             </div>
