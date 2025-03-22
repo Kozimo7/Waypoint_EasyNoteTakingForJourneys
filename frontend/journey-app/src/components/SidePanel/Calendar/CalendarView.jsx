@@ -1,0 +1,587 @@
+import React, { useState, useEffect } from "react";
+import {
+  MdChevronLeft,
+  MdChevronRight,
+  MdLocationOn,
+  MdAccessTime,
+  MdClose,
+} from "react-icons/md";
+
+// Utility function to standardize date parsing
+const parseStandardizedDate = (dateStr) => {
+  // For DD/MM/YYYY format
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
+    const parts = dateStr.split("/");
+    // Always interpret as DD/MM/YYYY
+    const day = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const year = parseInt(parts[2], 10);
+
+    const date = new Date(year, month, day);
+    // Validate the date is legitimate
+    if (!isNaN(date.getTime())) {
+      return date;
+    }
+  }
+
+  // Try standard date parsing for other formats
+  const date = new Date(dateStr);
+  if (!isNaN(date.getTime())) {
+    return date;
+  }
+
+  return null; // Return null for invalid dates
+};
+
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
+  if (!isOpen) return null;
+
+  // Create a ref for the modal content
+  const modalRef = React.useRef(null);
+
+  // Handle outside click
+  const handleOutsideClick = (e) => {
+    if (modalRef.current && !modalRef.current.contains(e.target)) {
+      onClose();
+    }
+  };
+
+  // Add/remove event listener
+  React.useEffect(() => {
+    if (isOpen) {
+      document.addEventListener("mousedown", handleOutsideClick);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+    };
+  }, [isOpen, onClose]);
+
+  const formatDate = (dateStr) => {
+    try {
+      // Handle common date formats
+      let date;
+
+      // First check if it's in DD/MM/YYYY format
+      if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split("/");
+        // Always interpret as DD/MM/YYYY
+        const day = parseInt(parts[0], 10);
+        const month = parseInt(parts[1], 10) - 1;
+        const year = parseInt(parts[2], 10);
+
+        date = new Date(year, month, day);
+      } else {
+        // For other formats, try standard parsing
+        date = new Date(dateStr);
+      }
+
+      // If we have a valid date, format it
+      if (!isNaN(date.getTime())) {
+        return date.toLocaleDateString(undefined, {
+          weekday: "long",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+        });
+      }
+
+      // If all parsing attempts fail, return the original string
+      return dateStr;
+    } catch (err) {
+      console.error("Error formatting date:", err);
+      return dateStr;
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div
+        ref={modalRef}
+        className="bg-white dark:bg-slate-800 rounded-lg shadow-lg w-full max-w-md"
+      >
+        <div className="flex items-center justify-between border-b dark:border-slate-700 p-4">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+            {formatDate(dateInfo.dateString)}
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-500 dark:hover:text-slate-300"
+          >
+            <MdClose size={24} />
+          </button>
+        </div>
+
+        <div className="p-4">
+          {dateInfo.times && dateInfo.times.length > 0 && (
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2 flex items-center">
+                <MdAccessTime className="mr-1" /> Times
+              </h3>
+              <ul className="space-y-1 pl-6">
+                {dateInfo.times.map((time, idx) => (
+                  <li
+                    key={idx}
+                    className="text-sm text-slate-600 dark:text-slate-400 flex items-center"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-green-500 mr-2"></span>
+                    {time}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Update the locations section with blue color */}
+
+          {dateInfo.locations && dateInfo.locations.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2 flex items-center">
+                <MdLocationOn className="mr-1" /> Locations
+              </h3>
+              <ul className="space-y-1 pl-6">
+                {dateInfo.locations.map((location, idx) => (
+                  <li
+                    key={idx}
+                    className="text-sm text-slate-600 dark:text-slate-400 flex items-center"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-blue-500 mr-2"></span>
+                    {location}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {dateInfo.contexts && dateInfo.contexts.length > 0 && (
+            <div className="mt-4 border-t dark:border-slate-700 pt-4">
+              <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                Context
+              </h3>
+              <div className="max-h-60 overflow-y-auto pr-2">
+                {dateInfo.contexts.map((context, idx) => (
+                  <p
+                    key={idx}
+                    className="text-sm text-slate-600 dark:text-slate-400 mb-2"
+                  >
+                    {context}
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+          {(!dateInfo.times || dateInfo.times.length === 0) &&
+            (!dateInfo.locations || dateInfo.locations.length === 0) &&
+            (!dateInfo.contexts || dateInfo.contexts.length === 0) && (
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                No detailed information found for this date.
+              </p>
+            )}
+        </div>
+
+        <div className="border-t dark:border-slate-700 p-4 flex justify-end">
+          <button
+            onClick={onClose}
+            className="bg-primary text-white px-4 py-2 text-sm rounded hover:bg-blue-600"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const CalendarView = ({ content }) => {
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [dateEntries, setDateEntries] = useState([]);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedDateInfo, setSelectedDateInfo] = useState(null);
+
+  // Extract date entries from content with context
+  useEffect(() => {
+    if (!content) return;
+
+    console.log("Parsing content:", content);
+
+    // Split content into sections by date
+    const extractedDateInfo = parseContentByDate(content);
+    console.log("Extracted date info:", extractedDateInfo);
+
+    setDateEntries(extractedDateInfo);
+  }, [content]);
+
+  // Parse content to extract dates and associated contexts
+  const parseContentByDate = (content) => {
+    // Check if content is valid
+    if (!content || typeof content !== "string") {
+      console.error("Invalid content provided to CalendarView:", content);
+      return [];
+    }
+
+    const dateRegex = /!date\{([^}]+)\}/g;
+    const timeRegex = /#time\{([^}]+)\}/g;
+    const locationRegex = /@location\{([^}]+)\}/g;
+
+    const dateMatches = [...content.matchAll(dateRegex)];
+
+    if (dateMatches.length === 0) {
+      console.log("No date matches found in content");
+      return [];
+    }
+
+    console.log(`Found ${dateMatches.length} date matches`);
+
+    const result = [];
+
+    // Process each date and find associated content until next date
+    for (let i = 0; i < dateMatches.length; i++) {
+      const dateMatch = dateMatches[i];
+      const dateString = dateMatch[1];
+      const startPos = dateMatch.index + dateMatch[0].length;
+
+      // Find end position (next date or end of content)
+      const endPos =
+        i < dateMatches.length - 1 ? dateMatches[i + 1].index : content.length;
+
+      // Extract context between dates
+      const contextText = content.substring(startPos, endPos).trim();
+
+      // Find times in this context
+      const timeMatches = [...contextText.matchAll(timeRegex)];
+      const times = timeMatches.map((match) => match[1]);
+
+      // Find locations in this context
+      const locationMatches = [...contextText.matchAll(locationRegex)];
+      const locations = locationMatches.map((match) => match[1]);
+
+      // Create a clean context without tags
+      let cleanContext = contextText
+        .replace(timeRegex, (match, time) => time)
+        .replace(locationRegex, (match, location) => location)
+        .trim();
+
+      // Split into paragraphs
+      const contexts = cleanContext
+        .split("\n")
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
+
+      try {
+        // IMPROVED DATE PARSING that always assumes DD/MM/YYYY format
+        let date = null;
+
+        // Check if it's in DD/MM/YYYY format
+        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateString)) {
+          const parts = dateString.split("/");
+          // Always interpret as DD/MM/YYYY
+          const day = parseInt(parts[0], 10);
+          const month = parseInt(parts[1], 10) - 1;
+          const year = parseInt(parts[2], 10);
+
+          // Validate date parts
+          if (
+            day >= 1 &&
+            day <= 31 &&
+            month >= 0 &&
+            month <= 11 &&
+            year > 1900
+          ) {
+            date = new Date(year, month, day);
+            console.log(
+              `Parsed DD/MM/YYYY date: ${dateString} -> ${date.toDateString()}`
+            );
+          }
+        }
+        // Try standard Date constructor for other formats
+        else {
+          const standardDate = new Date(dateString);
+          if (!isNaN(standardDate.getTime())) {
+            date = standardDate;
+            console.log(
+              `Parsed standard date: ${dateString} -> ${date.toDateString()}`
+            );
+          }
+        }
+
+        // Only add if we have a valid date
+        if (date && !isNaN(date.getTime())) {
+          result.push({
+            dateString,
+            date,
+            times,
+            locations,
+            contexts,
+          });
+        } else {
+          console.log(`Failed to parse date: ${dateString}`);
+          result.push({
+            dateString,
+            date: null,
+            times,
+            locations,
+            contexts,
+          });
+        }
+      } catch (err) {
+        console.error(`Error parsing date ${dateString}:`, err);
+        // If date parsing fails, still include it with the raw string
+        result.push({
+          dateString,
+          date: null,
+          times,
+          locations,
+          contexts,
+        });
+      }
+    }
+
+    return result;
+  };
+
+  const prevMonth = () => {
+    setCurrentMonth(
+      new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1)
+    );
+  };
+
+  const nextMonth = () => {
+    setCurrentMonth(
+      new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1)
+    );
+  };
+
+  const handleDayClick = (dayEntries) => {
+    if (dayEntries && dayEntries.length > 0) {
+      // Combine all entries for this day
+      const combinedInfo = {
+        dateString: dayEntries[0].dateString,
+        times: dayEntries.flatMap((entry) => entry.times || []),
+        locations: dayEntries.flatMap((entry) => entry.locations || []),
+        contexts: dayEntries.flatMap((entry) => entry.contexts || []),
+      };
+
+      setSelectedDateInfo(combinedInfo);
+      setModalOpen(true);
+    }
+  };
+
+  const renderCalendarHeader = () => {
+    return (
+      <div className="flex items-center justify-between mb-4 px-4">
+        <button
+          onClick={prevMonth}
+          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700"
+        >
+          <MdChevronLeft
+            size={24}
+            className="text-slate-600 dark:text-slate-300"
+          />
+        </button>
+
+        <div className="text-xl font-semibold dark:text-white">
+          {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+        </div>
+
+        <button
+          onClick={nextMonth}
+          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700"
+        >
+          <MdChevronRight
+            size={24}
+            className="text-slate-600 dark:text-slate-300"
+          />
+        </button>
+      </div>
+    );
+  };
+
+  const renderDaysOfWeek = () => {
+    return (
+      <div className="grid grid-cols-7 gap-1 mb-2">
+        {DAYS.map((day) => (
+          <div
+            key={day}
+            className="h-10 flex items-center justify-center text-sm font-medium text-slate-500 dark:text-slate-400"
+          >
+            {day}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderCalendarDays = () => {
+    const month = currentMonth.getMonth();
+    const year = currentMonth.getFullYear();
+
+    // Get the first day of the month (0 = Sunday, 1 = Monday, etc.)
+    const firstDayOfMonth = new Date(year, month, 1).getDay();
+
+    // Convert to Monday-based index (0 = Monday, 6 = Sunday)
+    const mondayBasedFirstDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
+
+    // Get the number of days in the month
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    // Get today's date for highlighting
+    const today = new Date();
+
+    const days = [];
+
+    // Add empty cells for days before the first day of the month
+    for (let i = 0; i < mondayBasedFirstDay; i++) {
+      days.push(
+        <div
+          key={`empty-${i}`}
+          className="h-24 border dark:border-slate-700 p-1 bg-slate-50 dark:bg-slate-800"
+        />
+      );
+    }
+
+    // Add cells for each day of the month
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = new Date(year, month, day);
+      const isToday =
+        today.getDate() === day &&
+        today.getMonth() === month &&
+        today.getFullYear() === year;
+
+      // Find all entries for this day
+      const dayEntries = dateEntries.filter((entry) => {
+        if (!entry.date) return false;
+        return (
+          entry.date.getDate() === day &&
+          entry.date.getMonth() === month &&
+          entry.date.getFullYear() === year
+        );
+      });
+
+      const hasEntries = dayEntries.length > 0;
+      const hasLocations = dayEntries.some(
+        (entry) => (entry.locations || []).length > 0
+      );
+      const hasTimes = dayEntries.some(
+        (entry) => (entry.times || []).length > 0
+      );
+
+      days.push(
+        <div
+          key={day}
+          onClick={() => hasEntries && handleDayClick(dayEntries)}
+          className={`h-24 border dark:border-slate-700 p-1 ${
+            isToday
+              ? "bg-blue-50 dark:bg-blue-900/20"
+              : "bg-white dark:bg-slate-700"
+          } ${
+            hasEntries
+              ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600"
+              : ""
+          }`}
+        >
+          <div className="flex justify-between items-start">
+            <span
+              className={`text-sm font-medium p-1 rounded-full w-6 h-6 flex items-center justify-center ${
+                isToday
+                  ? "bg-primary text-white"
+                  : "text-slate-700 dark:text-slate-300"
+              }`}
+            >
+              {day}
+            </span>
+
+            {hasEntries && (
+              <div className="flex space-x-1 mt-1 mr-1">
+                {hasLocations && (
+                  <div className="w-2 h-2 rounded-full bg-blue-500" />
+                )}
+                {hasTimes && (
+                  <div className="w-2 h-2 rounded-full bg-green-500" />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Show preview of entries */}
+          <div className="mt-1 overflow-hidden max-h-[calc(100%-24px)]">
+            {dayEntries.slice(0, 2).map((entry, idx) => (
+              <div
+                key={idx}
+                className="text-xs px-1 py-0.5 mb-1 truncate bg-orange-100 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 rounded"
+              >
+                {entry.times && entry.times[0]
+                  ? `${entry.times[0]}${
+                      entry.locations && entry.locations[0]
+                        ? " · " + entry.locations[0]
+                        : ""
+                    }`
+                  : entry.locations && entry.locations[0]
+                  ? entry.locations[0]
+                  : entry.dateString}
+              </div>
+            ))}
+            {dayEntries.length > 2 && (
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                +{dayEntries.length - 2} more
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    return days;
+  };
+
+  if (!content || typeof content !== "string") {
+    return (
+      <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500">
+        <p>No content available to display on calendar</p>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="bg-white dark:bg-slate-800 rounded-lg h-full flex flex-col">
+        {renderCalendarHeader()}
+
+        <div className="px-2 pb-2 flex-1 overflow-y-auto">
+          {renderDaysOfWeek()}
+
+          <div className="grid grid-cols-7 gap-1">{renderCalendarDays()}</div>
+        </div>
+      </div>
+
+      {/* Date details modal */}
+      <CalendarModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        dateInfo={
+          selectedDateInfo || {
+            dateString: "",
+            times: [],
+            locations: [],
+            contexts: [],
+          }
+        }
+      />
+    </>
+  );
+};
+
+export default CalendarView;

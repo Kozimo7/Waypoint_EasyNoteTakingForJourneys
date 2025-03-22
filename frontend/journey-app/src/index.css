@@ -11,7 +11,7 @@
   }
 
   body {
-    @apply bg-[rgba(150,223,234,0.7)] dark:bg-slate-900 transition-colors;
+    @apply bg-[rgba(117,196,245,0.29)] dark:bg-slate-900 transition-colors;
     overflow-x: hidden;
   }
 }
@@ -26,7 +26,7 @@
   }
 
   .icon-btn {
-    @apply text-xl text-slate-300 dark:text-slate-600 cursor-pointer hover:text-primary dark:hover:text-primary;
+    @apply text-xl text-slate-400 dark:text-slate-600 cursor-pointer hover:text-primary dark:hover:text-primary;
   }
 
   .input-label {
