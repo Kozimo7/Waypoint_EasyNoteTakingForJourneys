@@ -7,6 +7,32 @@ import {
   MdClose,
 } from "react-icons/md";
 
+// Utility function to standardize date parsing
+const parseStandardizedDate = (dateStr) => {
+  // For DD/MM/YYYY format
+  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
+    const parts = dateStr.split("/");
+    // Always interpret as DD/MM/YYYY
+    const day = parseInt(parts[0], 10);
+    const month = parseInt(parts[1], 10) - 1;
+    const year = parseInt(parts[2], 10);
+
+    const date = new Date(year, month, day);
+    // Validate the date is legitimate
+    if (!isNaN(date.getTime())) {
+      return date;
+    }
+  }
+
+  // Try standard date parsing for other formats
+  const date = new Date(dateStr);
+  if (!isNaN(date.getTime())) {
+    return date;
+  }
+
+  return null; // Return null for invalid dates
+};
+
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January",
@@ -51,29 +77,18 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
       // Handle common date formats
       let date;
 
-      // First try direct parsing
-      date = new Date(dateStr);
+      // First check if it's in DD/MM/YYYY format
+      if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
+        const parts = dateStr.split("/");
+        // Always interpret as DD/MM/YYYY
+        const day = parseInt(parts[0], 10);
+        const month = parseInt(parts[1], 10) - 1;
+        const year = parseInt(parts[2], 10);
 
-      // If that fails, try other formats
-      if (isNaN(date.getTime())) {
-        // Try DD/MM/YYYY format
-        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
-          const parts = dateStr.split("/");
-          date = new Date(
-            parseInt(parts[2]),
-            parseInt(parts[1]) - 1,
-            parseInt(parts[0])
-          );
-        }
-        // Try MM/DD/YYYY format
-        else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
-          const parts = dateStr.split("/");
-          date = new Date(
-            parseInt(parts[2]),
-            parseInt(parts[0]) - 1,
-            parseInt(parts[1])
-          );
-        }
+        date = new Date(year, month, day);
+      } else {
+        // For other formats, try standard parsing
+        date = new Date(dateStr);
       }
 
       // If we have a valid date, format it
@@ -260,51 +275,51 @@ const CalendarView = ({ content }) => {
         .replace(locationRegex, (match, location) => location)
         .trim();
 
-      // Split into paragraphs but keep it reasonable in length
+      // Split into paragraphs
       const contexts = cleanContext
         .split("\n")
         .map((line) => line.trim())
-        .filter((line) => line.length > 0)
+        .filter((line) => line.length > 0);
 
       try {
-        // Try multiple date parsing approaches
-        let date;
+        // IMPROVED DATE PARSING that always assumes DD/MM/YYYY format
+        let date = null;
 
-        // Try standard Date constructor
-        date = new Date(dateString);
+        // Check if it's in DD/MM/YYYY format
+        if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateString)) {
+          const parts = dateString.split("/");
+          // Always interpret as DD/MM/YYYY
+          const day = parseInt(parts[0], 10);
+          const month = parseInt(parts[1], 10) - 1;
+          const year = parseInt(parts[2], 10);
 
-        // If date is invalid, try different formats
-        if (isNaN(date.getTime())) {
-          // Try DD/MM/YYYY format
-          if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateString)) {
-            const parts = dateString.split("/");
-            date = new Date(
-              parseInt(parts[2]),
-              parseInt(parts[1]) - 1,
-              parseInt(parts[0])
+          // Validate date parts
+          if (
+            day >= 1 &&
+            day <= 31 &&
+            month >= 0 &&
+            month <= 11 &&
+            year > 1900
+          ) {
+            date = new Date(year, month, day);
+            console.log(
+              `Parsed DD/MM/YYYY date: ${dateString} -> ${date.toDateString()}`
             );
           }
-          // Try MM/DD/YYYY format
-          else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateString)) {
-            const parts = dateString.split("/");
-            date = new Date(
-              parseInt(parts[2]),
-              parseInt(parts[0]) - 1,
-              parseInt(parts[1])
+        }
+        // Try standard Date constructor for other formats
+        else {
+          const standardDate = new Date(dateString);
+          if (!isNaN(standardDate.getTime())) {
+            date = standardDate;
+            console.log(
+              `Parsed standard date: ${dateString} -> ${date.toDateString()}`
             );
-          }
-          // Try to handle month names
-          else if (dateString.includes(" ")) {
-            // Formats like "March 15, 2025" or "15 March 2025"
-            date = new Date(dateString);
           }
         }
 
         // Only add if we have a valid date
-        if (!isNaN(date.getTime())) {
-          console.log(
-            `Successfully parsed date: ${dateString} -> ${date.toDateString()}`
-          );
+        if (date && !isNaN(date.getTime())) {
           result.push({
             dateString,
             date,
