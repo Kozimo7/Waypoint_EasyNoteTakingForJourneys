@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Navbar from "../../components/Navbar/Navbar";
 import NoteCard from "../../components/Cards/NoteCard";
 import Toast from "../../components/ToastMessage/Toast";
@@ -21,6 +21,7 @@ const Home = () => {
   const [userInfo, setUserInfo] = useState(null);
   const [isSearch, setIsSearch] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortType, setSortType] = useState('date-newest'); // Default sort: newest first
   const navigate = useNavigate();
   
   // State for delete confirmation modal
@@ -72,7 +73,10 @@ const Home = () => {
           ...note,
           colorIndex: note.colorIndex || 0 // Use existing color or default to 0
         }));
-        setAllNotes(notesWithColors);
+        
+        // Apply current sort before setting state
+        const sortedNotes = sortNotes(notesWithColors, sortType);
+        setAllNotes(sortedNotes);
       }
     } catch (error) {
       console.log("An unexpected error occurred. Please try again.");
@@ -164,7 +168,10 @@ const Home = () => {
           ...note,
           colorIndex: note.colorIndex || 0
         }));
-        setAllNotes(notesWithColors);
+        
+        // Apply current sort before setting state
+        const sortedNotes = sortNotes(notesWithColors, sortType);
+        setAllNotes(sortedNotes);
       }
     } catch (error) {
       console.log(error);
@@ -209,6 +216,59 @@ const Home = () => {
     onSearchNotes(tag);
   };
 
+  // Update the sortNotes function to prioritize pinned notes
+  const sortNotes = (notes, type) => {
+    if (!notes) return [];
+    
+    const sortedNotes = [...notes];
+    
+    // First, sort based on the selected criteria
+    let sortedByType;
+    switch (type) {
+      case 'date-newest':
+        sortedByType = sortedNotes.sort((a, b) => new Date(b.createdOn) - new Date(a.createdOn));
+        break;
+      case 'date-oldest':
+        sortedByType = sortedNotes.sort((a, b) => new Date(a.createdOn) - new Date(b.createdOn));
+        break;
+      case 'title-asc':
+        sortedByType = sortedNotes.sort((a, b) => a.title.localeCompare(b.title));
+        break;
+      case 'title-desc':
+        sortedByType = sortedNotes.sort((a, b) => b.title.localeCompare(a.title));
+        break;
+      default:
+        sortedByType = sortedNotes;
+    }
+    
+    // Then, ensure pinned notes are always at the top
+    // by separating pinned and unpinned notes, then concatenating them
+    const pinnedNotes = sortedByType.filter(note => note.isPinned);
+    const unpinnedNotes = sortedByType.filter(note => !note.isPinned);
+    
+    return [...pinnedNotes, ...unpinnedNotes];
+  };
+
+  const handleSortChange = (newSortType) => {
+    setSortType(newSortType);
+    
+    // Apply sorting to current notes
+    const sorted = sortNotes(allNotes, newSortType);
+    setAllNotes(sorted);
+    
+    showToastMessage(`Notes sorted by ${getSortDescription(newSortType)}`, "sort");
+  };
+
+  const getSortDescription = (sortType) => {
+    switch (sortType) {
+      case 'date-newest': return 'date (newest first)';
+      case 'date-oldest': return 'date (oldest first)';
+      case 'title-asc': return 'title (A-Z)';
+      case 'title-desc': return 'title (Z-A)';
+      default: return 'date';
+    }
+  };
+
   useEffect(() => {
     getAllNotes();
     getUserInfo();
@@ -221,6 +281,7 @@ const Home = () => {
         onSearchNotes={onSearchNotes}
         handleClearSearch={handleClearSearch}
         searchValue={searchTerm} 
+        onSortChange={handleSortChange}
       />
 
       <div className="container mx-auto px-4">

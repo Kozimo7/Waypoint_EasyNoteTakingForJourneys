@@ -1,17 +1,52 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ProfileInfo from "../Cards/ProfileInfo";
 import { useNavigate, Link } from "react-router-dom";
 import SearchBar from "../SearchBar/Searchbar";
 import DarkModeToggle from "../DarkModeToggle/DarkModeToggle";
 import WaypointLogo from "../../assets/images/waypoint.png";
+import { MdSort } from "react-icons/md";
+import ReactDOM from "react-dom";
 
-const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue }) => {
+const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSortChange }) => {
   const [searchQuery, setSearchQuery] = useState(searchValue || "");
+  const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const sortMenuRef = useRef(null);
+  const sortButtonRef = useRef(null);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 });
 
   useEffect(() => {
     setSearchQuery(searchValue || "");
   }, [searchValue]);
+
+  // Close sort menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        sortMenuRef.current && 
+        !sortMenuRef.current.contains(event.target) &&
+        sortButtonRef.current &&
+        !sortButtonRef.current.contains(event.target)
+      ) {
+        setSortMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (sortMenuOpen && sortButtonRef.current) {
+      const rect = sortButtonRef.current.getBoundingClientRect();
+      setDropdownPosition({
+        top: rect.bottom,
+        right: window.innerWidth - rect.right
+      });
+    }
+  }, [sortMenuOpen]);
 
   const onLogout = () => {
     localStorage.clear();
@@ -34,6 +69,57 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue }) => 
     navigate("/dashboard"); 
   };
 
+  const handleSort = (sortType) => {
+    if (onSortChange) {
+      onSortChange(sortType);
+    }
+    setSortMenuOpen(false);
+  };
+
+  const renderSortDropdown = () => {
+    if (!sortMenuOpen) return null;
+    
+    return ReactDOM.createPortal(
+      <div 
+        ref={sortMenuRef}
+        className="fixed p-1 w-48 bg-white dark:bg-slate-800 dark:border-slate-700 border rounded-md shadow-lg"
+        style={{
+          top: `${dropdownPosition.top + 5}px`,
+          right: `${dropdownPosition.right}px`,
+          zIndex: 99999
+        }}
+      >
+        <div className="py-1">
+          <button 
+            onClick={() => handleSort('date-newest')} 
+            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+          >
+            Date (Newest first)
+          </button>
+          <button 
+            onClick={() => handleSort('date-oldest')} 
+            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+          >
+            Date (Oldest first)
+          </button>
+          <button 
+            onClick={() => handleSort('title-asc')} 
+            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+          >
+            Title (A-Z)
+          </button>
+          <button 
+            onClick={() => handleSort('title-desc')} 
+            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+          >
+            Title (Z-A)
+          </button>
+        </div>
+      </div>,
+      document.body
+    );
+  };
+
   return (
     <div className="bg-white dark:bg-slate-800 flex items-center justify-between px-6 py-2 drop-shadow transition-colors">
       <Link 
@@ -45,18 +131,36 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue }) => 
         <h2 className="text-xl font-medium text-black dark:text-white">Waypoint</h2>
       </Link>
 
-      {onSearchNotes && (
-        <SearchBar
-          value={searchQuery}
-          onChange={({ target }) => {
-            setSearchQuery(target.value);
-          }}
-          handleSearch={handleSearch}
-          onClearSearch={onClearSearch}
-        />
-      )}
+      <div className="flex-grow mx-10 flex items-center">
+        {onSearchNotes && (
+          <SearchBar
+            value={searchQuery}
+            onChange={({ target }) => {
+              setSearchQuery(target.value);
+            }}
+            handleSearch={handleSearch}
+            onClearSearch={onClearSearch}
+          />
+        )}
+      </div>
 
       <div className="flex items-center gap-4">
+        {/* Sort Button */}
+        {onSortChange && (
+          <div className="relative">
+            <button 
+              ref={sortButtonRef}
+              onClick={() => setSortMenuOpen(!sortMenuOpen)} 
+              className="flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
+              title="Sort notes"
+            >
+              <MdSort className="text-xl" />
+              <span className="hidden sm:inline text-sm">Sort</span>
+            </button>
+            
+            {renderSortDropdown()}
+          </div>
+        )}
         <DarkModeToggle />
         {userInfo && <ProfileInfo userInfo={userInfo} onLogout={onLogout} />}
       </div>

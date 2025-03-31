@@ -31,7 +31,7 @@ const NotePage = () => {
   const [showPreview, setShowPreview] = useState(false);
 
   // State for resizable panels
-  const [splitPosition, setSplitPosition] = useState(65);
+  const [splitPosition, setSplitPosition] = useState(60);
   const [isDragging, setIsDragging] = useState(false);
   const splitPaneRef = useRef(null);
 
@@ -408,39 +408,40 @@ const NotePage = () => {
   };
 
   // Helper function to calculate cursor position for dropdowns
-  const calculateCursorPosition = (text, cursorPos, symbolPos) => {
+  const calculateCursorPosition = (text, symbolPos) => {
     if (!textareaRef.current) return;
-
+  
     const textarea = textareaRef.current;
+    
+    // Get the textarea's bounding rect relative to the viewport
+    const textareaRect = textarea.getBoundingClientRect();
+ 
+    // Get the line where the symbol is
+    const symbolLineIndex = text.substring(0, symbolPos).split('\n').length - 1;
 
-    // Get the text before cursor
-    const textBeforeCursor = text.substring(0, cursorPos);
-
-    // Count how many lines we have before cursor
-    const lines = textBeforeCursor.split("\n");
-    const currentLineNumber = lines.length;
-
-    // Get line height (approximately)
+    // Get the symbol position within its line
+    const symbolLineStart = text.substring(0, symbolPos).lastIndexOf('\n') + 1;
+    const symbolPositionInLine = symbolPos - symbolLineStart;
+    
+    // Calculate approximate character width and line height
     const computedStyle = window.getComputedStyle(textarea);
-    const lineHeight = parseInt(computedStyle.lineHeight) || 20;
-
-    // Calculate position for dropdown
+    const fontSize = parseInt(computedStyle.fontSize);
+    const lineHeight = parseInt(computedStyle.lineHeight) || Math.round(fontSize * 1.2);
+    const charWidth = fontSize * 0.6; // Approximation for character width
+    
+    // Calculate the vertical position, accounting for scrolling
     const verticalPadding = parseInt(computedStyle.paddingTop);
-    const top = currentLineNumber * lineHeight + verticalPadding;
-
-    // Position horizontally at the start of the current line
+    const top = textareaRect.top + (symbolLineIndex * lineHeight) - textarea.scrollTop + verticalPadding + window.scrollY;
+    
+    // Calculate the horizontal position
     const horizontalPadding = parseInt(computedStyle.paddingLeft);
-
-    // For horizontal position, position it right after the symbol
-    const symbolPosInCurrentLine = lines[lines.length - 1].lastIndexOf(
-      text[symbolPos]
-    );
-
-    // Calculate an approximate character width
-    const charWidth = 8; // Approximation for monospace, adjust as needed
-    const left = horizontalPadding + (symbolPosInCurrentLine + 1) * charWidth;
-
-    setCursorCoordinates({ top, left });
+    const left = textareaRect.left + (symbolPositionInLine * charWidth) + horizontalPadding + window.scrollX;
+    
+    // Set these coordinates for the popup
+    setCursorCoordinates({ 
+      top: top + lineHeight, // Position below the current line
+      left: left
+    });
   };
 
   const fetchLocationSuggestions = (term) => {
@@ -723,7 +724,7 @@ const NotePage = () => {
         parts.push(
           <span
             key={`time-${match.index}`}
-            className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded"
+            className="bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-1 py-0.5 rounded"
           >
             {timeValue}
           </span>
@@ -898,45 +899,44 @@ const NotePage = () => {
                         />
 
                         {/* Location suggestions dropdown positioned below cursor line */}
-                        {showLocationSuggestions &&
-                          locationSuggestions.length > 0 && (
-                            <div
-                              className="absolute z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
-                              style={{
-                                top: `${cursorCoordinates.top}px`,
-                                left: `${cursorCoordinates.left}px`,
-                                maxHeight: "200px",
-                                width: "280px",
-                              }}
-                            >
-                              {locationSuggestions.map((suggestion, index) => (
-                                <div
-                                  key={
-                                    suggestion.place_id ||
-                                    suggestion.id ||
-                                    `suggestion-${index}`
-                                  }
-                                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
-                                  onClick={() =>
-                                    selectLocationSuggestion(suggestion)
-                                  }
-                                >
-                                  {suggestionType === "location" && (
-                                    <MdOutlineLocationOn className="mr-2 text-blue-500" />
-                                  )}
-                                  {suggestionType === "date" && (
-                                    <MdOutlineCalendarToday className="mr-2 text-orange-500" />
-                                  )}
-                                  {suggestionType === "time" && (
-                                    <MdOutlineAccessTime className="mr-2 text-green-500" />
-                                  )}
-                                  <span>
-                                    {suggestion.description || suggestion.id}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
+                        {showLocationSuggestions && locationSuggestions.length > 0 && (
+                          <div
+                            className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto" // Changed to fixed
+                            style={{
+                              top: `${cursorCoordinates.top}px`,
+                              left: `${cursorCoordinates.left}px`,
+                              maxHeight: "200px",
+                              width: "280px",
+                            }}
+                          >
+                            {locationSuggestions.map((suggestion, index) => (
+                              <div
+                                key={
+                                  suggestion.place_id ||
+                                  suggestion.id ||
+                                  `suggestion-${index}`
+                                }
+                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
+                                onClick={() =>
+                                  selectLocationSuggestion(suggestion)
+                                }
+                              >
+                                {suggestionType === "location" && (
+                                  <MdOutlineLocationOn className="mr-2 text-blue-500" />
+                                )}
+                                {suggestionType === "date" && (
+                                  <MdOutlineCalendarToday className="mr-2 text-orange-500" />
+                                )}
+                                {suggestionType === "time" && (
+                                  <MdOutlineAccessTime className="mr-2 text-green-500" />
+                                )}
+                                <span>
+                                  {suggestion.description || suggestion.id}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
 
                         {/* Date picker popup */}
                         <DatePicker

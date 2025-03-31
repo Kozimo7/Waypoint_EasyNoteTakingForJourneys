@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback, forwardRef, useImperativeHandle } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  forwardRef,
+  useImperativeHandle,
+} from "react";
 import {
   GoogleMap,
   useJsApiLoader,
@@ -36,16 +43,16 @@ export const extractLocationMentions = (text) => {
 // Helper to calculate route between two locations
 export const calculateRoute = async (origin, destination) => {
   if (!window.google || !origin || !destination) return null;
-  
+
   const directionsService = new window.google.maps.DirectionsService();
-  
+
   try {
     const result = await directionsService.route({
       origin,
       destination,
       travelMode: window.google.maps.TravelMode.DRIVING,
     });
-    
+
     return result;
   } catch (error) {
     console.error("Error calculating route:", error);
@@ -53,530 +60,758 @@ export const calculateRoute = async (origin, destination) => {
   }
 };
 
-export const MapView = forwardRef(({ content, onLocationClick, onRouteChange }, ref) => {
-  const [locations, setLocations] = useState([]);
-  const [selectedMarker, setSelectedMarker] = useState(null);
-  const mapRef = useRef(null);
-  const markersRef = useRef({});
-  const [mapReady, setMapReady] = useState(false);
-  const [routeData, setRouteData] = useState(null);
-  const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
-  const [routeInfo, setRouteInfo] = useState(null);
+const getRouteColor = (index) => {
+  // Array of distinct colors for different route segments
+  const colors = [
+    "#2BE92B", // Green
+    "#3B82F6", // Blue
+    "#EC4899", // Pink
+    "#F59E0B", // Amber
+    "#10B981", // Emerald
+    "#6366F1", // Indigo
+    "#8B5CF6", // Violet
+    "#F97316", // Orange
+    "#EF4444", // Red
+    "#06B6D4", // Cyan
+    "#14B8A6", // Teal
+    "#A855F7", // Purple
+    "#D946EF", // Fuchsia
+    "#F43F5E", // Rose
+    "#84CC16", // Lime
+    "#64748B", // Slate
+    "#0EA5E9", // Sky
+    "#22D3EE", // Cyan (lighter)
+    "#FCD34D", // Yellow
+    "#FBBF24", // Amber (lighter)
+    "#FB7185", // Rose (lighter)
+    "#C084FC", // Purple (lighter)
+    "#2DD4BF", // Teal (lighter)
+  ];
 
-  // Expose methods to parent components
-  useImperativeHandle(ref, () => ({
-    // Method to highlight a location on the map
-    highlightLocation: (location) => {
-      // Find the matching marker
-      const foundLocation = locations.find(loc => 
-        loc.locationName === location.locationName || 
-        loc.name === location.locationName
-      );
-      
-      if (foundLocation) {
-        // Center map on this location
-        if (mapRef.current) {
-          mapRef.current.panTo(foundLocation.location);
-          mapRef.current.setZoom(15);
-        }
-        
-        // Call handleMarkerClick to show infoWindow and animate
-        handleMarkerClick(foundLocation);
-      }
-    },
-    // Get route information between locations
-    getRouteInformation: () => {
-      return routeInfo;
-    }
-  }));
+  return colors[index % colors.length];
+};
 
-  const { isLoaded, loadError } = useJsApiLoader({
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API,
-    libraries,
-  });
+export const MapView = forwardRef(
+  ({ content, onLocationClick, onRouteChange }, ref) => {
+    const [locations, setLocations] = useState([]);
+    const [selectedMarker, setSelectedMarker] = useState(null);
+    const mapRef = useRef(null);
+    const markersRef = useRef({});
+    const [mapReady, setMapReady] = useState(false);
+    const [routeData, setRouteData] = useState(null);
+    const [isCalculatingRoute, setIsCalculatingRoute] = useState(false);
+    const [routeInfo, setRouteInfo] = useState(null);
+    const processedContentRef = useRef("");
+    const [travelMode, setTravelMode] = useState("DRIVING");
+    const [multipleRouteData, setMultipleRouteData] = useState([]);
 
-  // Extract and geocode locations from content
-  useEffect(() => {
-    if (!isLoaded || !mapReady || !content) return;
+    // Expose methods to parent components
+    useImperativeHandle(ref, () => ({
+      // Method to highlight a location on the map
+      highlightLocation: (location) => {
+        // Find the matching marker
+        const foundLocation = locations.find(
+          (loc) =>
+            loc.locationName === location.locationName ||
+            loc.name === location.locationName
+        );
 
-    const mentionedLocations = extractLocationMentions(content);
-
-    if (mentionedLocations.length > 0) {
-      const placesService = new window.google.maps.places.PlacesService(
-        mapRef.current
-      );
-
-      // Geocode all mentioned locations
-      const promises = mentionedLocations.map((loc) => {
-        return new Promise((resolve) => {
-          const request = {
-            query: loc.locationName,
-            fields: [
-              "name",
-              "geometry",
-              "place_id",
-              "photos",
-              "formatted_address",
-            ],
-          };
-
-          placesService.findPlaceFromQuery(request, (results, status) => {
-            if (
-              status === window.google.maps.places.PlacesServiceStatus.OK &&
-              results &&
-              results.length > 0
-            ) {
-              const result = results[0];
-              resolve({
-                ...loc,
-                location: {
-                  lat: result.geometry.location.lat(),
-                  lng: result.geometry.location.lng(),
-                },
-                placeId: result.place_id,
-                name: result.name,
-                photo: result.photos?.[0]?.getUrl({
-                  maxWidth: 200,
-                  maxHeight: 200,
-                }),
-                address: result.formatted_address,
-              });
-            } else {
-              resolve(loc); // Keep original without coordinates
-            }
-          });
-        });
-      });
-
-      Promise.all(promises).then((updatedLocations) => {
-        const validLocations = updatedLocations.filter((loc) => loc.location);
-        setLocations(validLocations);
-        // Clear any previous routes when locations change
-        setRouteData(null);
-        setRouteInfo(null);
-
-        // Center map on the valid locations
-        if (validLocations.length > 0 && mapRef.current) {
-          if (validLocations.length === 1) {
-            // If only one location, center on it with closer zoom
-            mapRef.current.panTo(validLocations[0].location);
-            mapRef.current.setZoom(14);
-          } else {
-            // If multiple locations, fit bounds to show all
-            fitMapBounds(validLocations);
+        if (foundLocation) {
+          // Center map on this location
+          if (mapRef.current) {
+            mapRef.current.panTo(foundLocation.location);
+            mapRef.current.setZoom(15);
           }
+
+          // Call handleMarkerClick to show infoWindow and animate
+          handleMarkerClick(foundLocation);
         }
-      });
-    } else {
-      setLocations([]);
-      setRouteData(null);
-      setRouteInfo(null);
-    }
-  }, [content, isLoaded, mapReady]);
+      },
+      // Get route information between locations
+      getRouteInformation: () => {
+        return routeInfo;
+      },
+    }));
 
-  // Handle map click to close info window
-  const onMapClick = useCallback(() => {
-    // Close the info window when clicking on the map
-    if (selectedMarker) {
-      setSelectedMarker(null);
-    }
-  }, [selectedMarker]);
-
-  // Calculate route between locations
-  const calculateRouteForLocations = async () => {
-    if (locations.length < 2) {
-      alert("You need at least two locations to create a route");
-      return;
-    }
-
-    setIsCalculatingRoute(true);
-
-    try {
-      // For multiple locations, we'll create a route that visits them in order
-      const origin = locations[0].location;
-      const destination = locations[locations.length - 1].location;
-      
-      // Create waypoints for locations in between (if any)
-      const waypoints = locations.slice(1, -1).map(loc => ({
-        location: loc.location,
-        stopover: true
-      }));
-      
-      const directionsService = new window.google.maps.DirectionsService();
-      
-      const result = await directionsService.route({
-        origin,
-        destination,
-        waypoints,
-        travelMode: window.google.maps.TravelMode.DRIVING,
-        optimizeWaypoints: false, // Keep the order as mentioned in the note
-      });
-      
-      if (result.status === "OK") {
-        // Store route for rendering
-        setRouteData(result);
-        
-        // Extract route information (distance, duration)
-        const route = result.routes[0];
-        let totalDistance = 0;
-        let totalDuration = 0;
-        
-        route.legs.forEach((leg) => {
-          totalDistance += leg.distance.value;
-          totalDuration += leg.duration.value;
-        });
-        
-        // Create location pairings and individual leg info
-        const routeLegs = route.legs.map((leg, idx) => {
-          const startLoc = idx === 0 ? locations[0] : locations[idx];
-          const endLoc = locations[idx + 1];
-          
-          return {
-            from: startLoc.name || startLoc.locationName,
-            to: endLoc.name || endLoc.locationName,
-            distance: leg.distance.text,
-            duration: leg.duration.text,
-          };
-        });
-        
-        // Format total distance and duration
-        const formattedTotalDistance = (totalDistance / 1000).toFixed(1) + " km";
-        const formattedTotalDuration = formatDuration(totalDuration);
-        
-        const routeInfoData = {
-          legs: routeLegs,
-          total: {
-            distance: formattedTotalDistance,
-            duration: formattedTotalDuration
-          }
-        };
-        
-        setRouteInfo(routeInfoData);
-        
-        // Fit map to show the entire route
-        if (mapRef.current && route.bounds) {
-          mapRef.current.fitBounds(route.bounds);
-        }
-        
-        // Add a small delay before notifying parent to ensure state is updated
-        setTimeout(() => {
-          if (onRouteChange) {
-            onRouteChange(true);
-          }
-        }, 50);
-      }
-    } catch (error) {
-      console.error("Error calculating route:", error);
-      alert("Could not calculate route between these locations");
-    } finally {
-      setIsCalculatingRoute(false);
-    }
-  };
-  
-  // Helper function to format duration in seconds to hours and minutes
-  const formatDuration = (seconds) => {
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    
-    if (hours > 0) {
-      return `${hours} hr ${minutes} min`;
-    }
-    return `${minutes} min`;
-  };
-
-  // Fit map to show all markers
-  const fitMapBounds = useCallback((locationsToFit) => {
-    if (!mapRef.current) return;
-
-    const bounds = new window.google.maps.LatLngBounds();
-    locationsToFit.forEach((location) => {
-      if (location.location) {
-        bounds.extend(location.location);
-      }
+    const { isLoaded, loadError } = useJsApiLoader({
+      googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API,
+      libraries,
     });
 
-    mapRef.current.fitBounds(bounds);
+    // Extract and geocode locations from content
+    useEffect(() => {
+      if (!isLoaded || !mapReady || !content) return;
 
-    // Don't zoom in too far on small areas
-    const listener = window.google.maps.event.addListener(
-      mapRef.current,
-      "idle",
-      () => {
-        if (mapRef.current.getZoom() > 15) {
-          mapRef.current.setZoom(15);
-        }
-        window.google.maps.event.removeListener(listener);
+      // We need to check if location mentions have changed, not just any text
+      const currentMentions = JSON.stringify(
+        extractLocationMentions(content).map((loc) => loc.locationName)
+      );
+      const previousMentions = JSON.stringify(
+        extractLocationMentions(processedContentRef.current).map(
+          (loc) => loc.locationName
+        )
+      );
+
+      if (currentMentions === previousMentions) return;
+
+      // Update the processed content ref
+      processedContentRef.current = content;
+
+      const mentionedLocations = extractLocationMentions(content);
+
+      if (mentionedLocations.length > 0) {
+        const placesService = new window.google.maps.places.PlacesService(
+          mapRef.current
+        );
+
+        // Geocode all mentioned locations
+        const promises = mentionedLocations.map((loc) => {
+          return new Promise((resolve) => {
+            const request = {
+              query: loc.locationName,
+              fields: [
+                "name",
+                "geometry",
+                "place_id",
+                "photos",
+                "formatted_address",
+              ],
+            };
+
+            placesService.findPlaceFromQuery(request, (results, status) => {
+              if (
+                status === window.google.maps.places.PlacesServiceStatus.OK &&
+                results &&
+                results.length > 0
+              ) {
+                const result = results[0];
+                resolve({
+                  ...loc,
+                  location: {
+                    lat: result.geometry.location.lat(),
+                    lng: result.geometry.location.lng(),
+                  },
+                  placeId: result.place_id,
+                  name: result.name,
+                  photo: result.photos?.[0]?.getUrl({
+                    maxWidth: 200,
+                    maxHeight: 200,
+                  }),
+                  address: result.formatted_address,
+                });
+              } else {
+                resolve(loc); // Keep original without coordinates
+              }
+            });
+          });
+        });
+
+        Promise.all(promises).then((updatedLocations) => {
+          const validLocations = updatedLocations.filter((loc) => loc.location);
+          setLocations(validLocations);
+          // Clear any previous routes when locations change
+          setRouteData(null);
+          setRouteInfo(null);
+
+          // Center map on the valid locations
+          if (validLocations.length > 0 && mapRef.current) {
+            if (validLocations.length === 1) {
+              // If only one location, center on it with closer zoom
+              mapRef.current.panTo(validLocations[0].location);
+              mapRef.current.setZoom(14);
+            } else {
+              // If multiple locations, fit bounds to show all
+              fitMapBounds(validLocations);
+            }
+          }
+        });
+      } else {
+        setLocations([]);
+        setRouteData(null);
+        setRouteInfo(null);
       }
-    );
-  }, []);
+    }, [content, isLoaded, mapReady]);
 
-  const onMapLoad = useCallback((map) => {
-    mapRef.current = map;
-    setMapReady(true);
-  }, []);
-
-  // Add animation to markers
-  const handleMarkerClick = (location) => {
-    setSelectedMarker(location);
-
-    // Bounce animation
-    if (markersRef.current[location.placeId]) {
-      const marker = markersRef.current[location.placeId];
-      marker.setAnimation(window.google.maps.Animation.BOUNCE);
-      setTimeout(() => {
-        marker.setAnimation(null);
-      }, 1500);
-    }
-  };
-
-  // Clear the current route
-  const clearRoute = () => {
-    setRouteData(null);
-    setRouteInfo(null);
-    
-    // Reset the map view to show all markers
-    if (locations.length > 0) {
-      fitMapBounds(locations);
-    }
-    
-    // Add a small delay before notifying parent
-    setTimeout(() => {
-      if (onRouteChange) {
-        onRouteChange(false);
+    // Handle map click to close info window
+    const onMapClick = useCallback(() => {
+      // Close the info window when clicking on the map
+      if (selectedMarker) {
+        setSelectedMarker(null);
       }
-    }, 50);
-  };
+    }, [selectedMarker]);
 
-  if (loadError)
-    return (
-      <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
-        <div className="text-center p-4">
-          <p className="text-red-500 font-medium">Error loading maps</p>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mt-2">
-            Please check your internet connection or API key configuration.
-          </p>
-        </div>
-      </div>
-    );
+    // Update the calculateRouteForLocations function to use multiple routes for all modes
+    const calculateRouteForLocations = async () => {
+      if (locations.length < 2) {
+        alert("You need at least two locations to create a route");
+        return;
+      }
 
-  if (!isLoaded)
-    return (
-      <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary mb-2"></div>
-          <p className="text-slate-500 dark:text-slate-400">Loading maps...</p>
-        </div>
-      </div>
-    );
+      setIsCalculatingRoute(true);
+      setMultipleRouteData([]); // Clear previous routes
+      setRouteData(null); // Clear single route data
 
-  return (
-    <div className="h-full flex flex-col">
-      <div className="flex-1 min-h-0">
-        <GoogleMap
-          mapContainerStyle={mapContainerStyle}
-          center={defaultCenter}
-          zoom={10}
-          onLoad={onMapLoad}
-          onClick={onMapClick}
-          options={{
-            fullscreenControl: false,
-            streetViewControl: true,
-            mapTypeControlOptions: {
-              position: window.google.maps.ControlPosition.TOP_RIGHT,
+      try {
+        const directionsService = new window.google.maps.DirectionsService();
+
+        // For locations > 2, we'll use segment-by-segment routing for all modes
+        if (locations.length > 2) {
+          // Create individual route legs
+          let allRouteLegs = [];
+          let totalDistance = 0;
+          let totalDuration = 0;
+          let allBounds = new window.google.maps.LatLngBounds();
+          let allRouteResults = []; // Store all route results
+
+          // Process each pair of locations to create a leg
+          for (let i = 0; i < locations.length - 1; i++) {
+            const origin = locations[i].location;
+            const destination = locations[i + 1].location;
+
+            const legResult = await directionsService.route({
+              origin,
+              destination,
+              travelMode: window.google.maps.TravelMode[travelMode],
+            });
+
+            if (legResult.status === "OK") {
+              // Extend bounds to include this leg
+              if (legResult.routes[0].bounds) {
+                allBounds.union(legResult.routes[0].bounds);
+              }
+
+              // Extract route information
+              const leg = legResult.routes[0].legs[0];
+              totalDistance += leg.distance.value;
+              totalDuration += leg.duration.value;
+
+              allRouteLegs.push({
+                from: locations[i].name || locations[i].locationName,
+                to: locations[i + 1].name || locations[i + 1].locationName,
+                distance: leg.distance.text,
+                duration: leg.duration.text,
+              });
+
+              // Store each result for rendering
+              allRouteResults.push({
+                directions: legResult,
+                index: i,
+                fromLocation: locations[i],
+                toLocation: locations[i + 1],
+              });
+            } else {
+              throw new Error(
+                `Could not calculate ${travelMode.toLowerCase()} route for leg ${
+                  i + 1
+                }`
+              );
+            }
+          }
+
+          // Format total distance and duration
+          const formattedTotalDistance =
+            (totalDistance / 1000).toFixed(1) + " km";
+          const formattedTotalDuration = formatDuration(totalDuration);
+
+          const routeInfoData = {
+            legs: allRouteLegs,
+            total: {
+              distance: formattedTotalDistance,
+              duration: formattedTotalDuration,
+              mode: travelMode,
             },
-            styles: [
-              {
-                featureType: "poi",
-                elementType: "labels.icon",
-                stylers: [{ visibility: "off" }],
+          };
+
+          // Store all route legs for rendering
+          setMultipleRouteData(allRouteResults);
+          setRouteInfo(routeInfoData);
+
+          // Fit map to show all locations
+          if (mapRef.current) {
+            mapRef.current.fitBounds(allBounds);
+          }
+
+          // Notify parent
+          setTimeout(() => {
+            if (onRouteChange) {
+              onRouteChange(true);
+            }
+          }, 50);
+        } else {
+          // For just 2 locations, use standard approach
+          const origin = locations[0].location;
+          const destination = locations[1].location;
+
+          const result = await directionsService.route({
+            origin,
+            destination,
+            travelMode: window.google.maps.TravelMode[travelMode],
+          });
+
+          if (result.status === "OK") {
+            // For consistent UI, also use the multiple route data approach
+            const leg = result.routes[0].legs[0];
+
+            const routeLeg = {
+              from: locations[0].name || locations[0].locationName,
+              to: locations[1].name || locations[1].locationName,
+              distance: leg.distance.text,
+              duration: leg.duration.text,
+            };
+
+            const routeInfoData = {
+              legs: [routeLeg],
+              total: {
+                distance: leg.distance.text,
+                duration: leg.duration.text,
+                mode: travelMode,
               },
-            ],
-          }}
-        >
-          {locations.map((location, idx) => (
-            <Marker
-              key={`${location.placeId || location.locationName}-${idx}`}
-              position={location.location}
-              title={location.name || location.locationName}
-              onClick={() => handleMarkerClick(location)}
-              onLoad={(marker) => {
-                if (location.placeId) {
-                  markersRef.current[location.placeId] = marker;
-                }
-              }}
-              animation={window.google.maps.Animation.DROP}
-              label={{
-                text: `${idx + 1}`,
-                color: "#00008B",
-                fontWeight: "bold",
-              }}
-              icon={{
-                path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                fillColor: "#3B82F6",
-                fillOpacity: 1,
-                strokeWeight: 2,
-                strokeColor: "#00008B",
-                scale: 1.5,
-                anchor: new window.google.maps.Point(12, 24),
-              }}
-            />
-          ))}
+            };
 
-          {selectedMarker && (
-            <InfoWindow
-              position={selectedMarker.location}
-              onCloseClick={() => setSelectedMarker(null)}
-            >
-              <div className="max-w-[250px]">
-                <h3 className="font-medium text-sm">
-                  {selectedMarker.name || selectedMarker.locationName}
-                </h3>
-                {selectedMarker.address && (
-                  <p className="text-xs mt-1 text-slate-600">
-                    {selectedMarker.address}
-                  </p>
-                )}
-                {selectedMarker.photo && (
-                  <div className="mt-2 h-24 w-full overflow-hidden rounded">
-                    <img
-                      src={selectedMarker.photo}
-                      alt={selectedMarker.name || selectedMarker.locationName}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                )}
-                <button
-                  onClick={() => onLocationClick(selectedMarker)}
-                  className="mt-2 text-xs bg-primary text-white px-2 py-1 rounded hover:bg-blue-600 w-full"
-                >
-                  View details
-                </button>
-              </div>
-            </InfoWindow>
-          )}
+            // Store as a single segment in multipleRouteData
+            setMultipleRouteData([
+              {
+                directions: result,
+                index: 0,
+                fromLocation: locations[0],
+                toLocation: locations[1],
+              },
+            ]);
 
-          {/* Render the route if available */}
-          {routeData && (
-            <DirectionsRenderer
-              directions={routeData}
-              options={{
-                polylineOptions: {
-                  strokeColor: "#22c55e", // Green color for route
-                  strokeWeight: 5,
-                },
-                suppressMarkers: true, // We already have our own markers
-              }}
-            />
-          )}
-        </GoogleMap>
-      </div>
+            setRouteInfo(routeInfoData);
 
-      {/* Location list below map for quick access */}
-      {locations.length > 0 ? (
-        <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
-          <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex justify-between items-center">
-            <h3 className="font-medium text-sm dark:text-white">
-              Mentioned Locations ({locations.length})
-            </h3>
+            // Fit map to show the entire route
+            if (mapRef.current && result.routes[0].bounds) {
+              mapRef.current.fitBounds(result.routes[0].bounds);
+            }
 
-            {locations.length <= 1 && (
-              <h3 className="font-small text-sm dark:text-white text-slate-400">
-                Add more locations to create a route
-              </h3>
-            )}
+            // Add a small delay before notifying parent to ensure state is updated
+            setTimeout(() => {
+              if (onRouteChange) {
+                onRouteChange(true);
+              }
+            }, 50);
+          } else {
+            throw new Error(
+              `Could not calculate ${travelMode.toLowerCase()} route`
+            );
+          }
+        }
+      } catch (error) {
+        console.error("Error calculating route:", error);
+        alert(
+          "Could not calculate route between these locations. " +
+            (travelMode === "TRANSIT"
+              ? "Public transportation might not be available for some legs of this journey."
+              : "Please try a different travel mode or locations.")
+        );
+      } finally {
+        setIsCalculatingRoute(false);
+      }
+    };
 
-            {locations.length >= 2 && (
-              <div className="flex items-center gap-2">
-                {routeData ? (
-                  <button
-                    onClick={clearRoute}
-                    className="text-xs px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
-                  >
-                    Clear Route
-                  </button>
-                ) : (
-                  <button
-                    onClick={calculateRouteForLocations}
-                    disabled={isCalculatingRoute}
-                    className="flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
-                  >
-                    <MdDirections className="text-sm" />
-                    {isCalculatingRoute ? "Calculating..." : "Create Route"}
-                  </button>
-                )}
-              </div>
-            )}
+    // Helper function to format duration in seconds to hours and minutes
+    const formatDuration = (seconds) => {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+
+      if (hours > 0) {
+        return `${hours} hr ${minutes} min`;
+      }
+      return `${minutes} min`;
+    };
+
+    // Fit map to show all markers
+    const fitMapBounds = useCallback((locationsToFit) => {
+      if (!mapRef.current) return;
+
+      const bounds = new window.google.maps.LatLngBounds();
+      locationsToFit.forEach((location) => {
+        if (location.location) {
+          bounds.extend(location.location);
+        }
+      });
+
+      mapRef.current.fitBounds(bounds);
+
+      // Don't zoom in too far on small areas
+      const listener = window.google.maps.event.addListener(
+        mapRef.current,
+        "idle",
+        () => {
+          if (mapRef.current.getZoom() > 15) {
+            mapRef.current.setZoom(15);
+          }
+          window.google.maps.event.removeListener(listener);
+        }
+      );
+    }, []);
+
+    const onMapLoad = useCallback((map) => {
+      mapRef.current = map;
+      setMapReady(true);
+    }, []);
+
+    // Add animation to markers
+    const handleMarkerClick = (location) => {
+      setSelectedMarker(location);
+
+      // Bounce animation
+      if (markersRef.current[location.placeId]) {
+        const marker = markersRef.current[location.placeId];
+        marker.setAnimation(window.google.maps.Animation.BOUNCE);
+        setTimeout(() => {
+          marker.setAnimation(null);
+        }, 1500);
+      }
+    };
+
+    // Clear the current route
+    const clearRoute = () => {
+      setRouteData(null);
+      setMultipleRouteData([]);
+      setRouteInfo(null);
+
+      // Reset the map view to show all markers
+      if (locations.length > 0) {
+        fitMapBounds(locations);
+      }
+
+      // Add a small delay before notifying parent
+      setTimeout(() => {
+        if (onRouteChange) {
+          onRouteChange(false);
+        }
+      }, 50);
+    };
+
+    if (loadError)
+      return (
+        <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
+          <div className="text-center p-4">
+            <p className="text-red-500 font-medium">Error loading maps</p>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-2">
+              Please check your internet connection or API key configuration.
+            </p>
           </div>
+        </div>
+      );
 
-          {/* Route summary section */}
-          {routeInfo && (
-            <div className="p-3 bg-green-50 dark:bg-green-900/20 border-b dark:border-slate-700">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h4 className="text-sm font-medium text-green-700 dark:text-green-400">
-                    Route: {locations[0].name || locations[0].locationName} →{" "}
-                    {locations[locations.length - 1].name ||
-                      locations[locations.length - 1].locationName}
-                  </h4>
-                  <p className="text-xs text-green-600 dark:text-green-500 mt-1">
-                    Total: {routeInfo.total.distance} (
-                    {routeInfo.total.duration})
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
+    if (!isLoaded)
+      return (
+        <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
+          <div className="text-center">
+            <div className="inline-block animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary mb-2"></div>
+            <p className="text-slate-500 dark:text-slate-400">
+              Loading maps...
+            </p>
+          </div>
+        </div>
+      );
 
-          <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
+    return (
+      <div className="h-full flex flex-col">
+        <div className="flex-1 min-h-0">
+          <GoogleMap
+            mapContainerStyle={mapContainerStyle}
+            center={defaultCenter}
+            zoom={10}
+            onLoad={onMapLoad}
+            onClick={onMapClick}
+            options={{
+              fullscreenControl: false,
+              streetViewControl: true,
+              mapTypeControlOptions: {
+                position: window.google.maps.ControlPosition.TOP_RIGHT,
+              },
+              styles: [
+                {
+                  featureType: "poi",
+                  elementType: "labels.icon",
+                  stylers: [{ visibility: "off" }],
+                },
+              ],
+            }}
+          >
             {locations.map((location, idx) => (
-              <li
-                key={idx}
-                className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
-                onClick={() => {
-                  // Center map on this location
-                  if (mapRef.current) {
-                    mapRef.current.panTo(location.location);
-                    mapRef.current.setZoom(15);
+              <Marker
+                key={`${location.placeId || location.locationName}-${idx}`}
+                position={location.location}
+                title={location.name || location.locationName}
+                onClick={() => handleMarkerClick(location)}
+                onLoad={(marker) => {
+                  if (location.placeId) {
+                    markersRef.current[location.placeId] = marker;
                   }
-                  handleMarkerClick(location);
                 }}
+                animation={window.google.maps.Animation.DROP}
+                label={{
+                  text: `${idx + 1}`,
+                  color: "#00008B",
+                  fontWeight: "bold",
+                }}
+                icon={{
+                  path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                  fillColor: "#3B82F6",
+                  fillOpacity: 1,
+                  strokeWeight: 2,
+                  strokeColor: "#00008B",
+                  scale: 1.5,
+                  anchor: new window.google.maps.Point(12, 24),
+                }}
+              />
+            ))}
+
+            {selectedMarker && (
+              <InfoWindow
+                position={selectedMarker.location}
+                onCloseClick={() => setSelectedMarker(null)}
               >
-                <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
-                  {idx + 1}
-                </span>
-                <div className="flex-grow">
-                  <span className="text-sm dark:text-white font-medium">
-                    {location.name || location.locationName}
-                  </span>
-                  {location.address && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
-                      {location.address}
+                <div className="max-w-[250px]">
+                  <h3 className="font-medium text-sm">
+                    {selectedMarker.name || selectedMarker.locationName}
+                  </h3>
+                  {selectedMarker.address && (
+                    <p className="text-xs mt-1 text-slate-600">
+                      {selectedMarker.address}
                     </p>
                   )}
+                  {selectedMarker.photo && (
+                    <div className="mt-2 h-24 w-full overflow-hidden rounded">
+                      <img
+                        src={selectedMarker.photo}
+                        alt={selectedMarker.name || selectedMarker.locationName}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  )}
+                  <button
+                    onClick={() => onLocationClick(selectedMarker)}
+                    className="mt-2 text-xs bg-primary text-white px-2 py-1 rounded hover:bg-blue-600 w-full"
+                  >
+                    View details
+                  </button>
                 </div>
+              </InfoWindow>
+            )}
 
-                {/* Show leg information if route is calculated */}
-                {routeInfo && idx < locations.length - 1 && (
-                  <div className="text-right ml-2">
-                    <div className="text-xs text-green-600 dark:text-green-500">
-                      {routeInfo.legs[idx].distance}
-                    </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {routeInfo.legs[idx].duration}
-                    </div>
+            {/* Render the route if available - single route */}
+            {routeData && (
+              <DirectionsRenderer
+                directions={routeData}
+                options={{
+                  polylineOptions: {
+                    strokeColor: "#2BE92B", // Green color for route
+                    strokeWeight: 5,
+                  },
+                  suppressMarkers: true, // We already have our own markers
+                }}
+              />
+            )}
+
+            {/* Render multiple routes for all modes */}
+            {multipleRouteData.length > 0 &&
+              multipleRouteData.map((routeSegment, index) => (
+                <DirectionsRenderer
+                  key={`route-segment-${index}`}
+                  directions={routeSegment.directions}
+                  options={{
+                    polylineOptions: {
+                      strokeColor: getRouteColor(index), // Different color per segment
+                      strokeWeight: 5,
+                      strokeOpacity: 0.8,
+                    },
+                    suppressMarkers: true, // We already have our own markers
+                  }}
+                />
+              ))}
+          </GoogleMap>
+        </div>
+
+        {/* Location list below map for quick access */}
+        {locations.length > 0 ? (
+          <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
+            <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex justify-between items-center">
+              <h3 className="font-medium text-sm dark:text-white">
+                Mentioned Locations ({locations.length})
+              </h3>
+
+              {locations.length <= 1 && (
+                <h3 className="font-small text-sm dark:text-white text-slate-400">
+                  Add more locations to create a route
+                </h3>
+              )}
+
+              {locations.length >= 2 && (
+                <div className="flex items-center gap-2">
+                  {multipleRouteData.length > 0 || routeData ? (
+                    <button
+                      onClick={clearRoute}
+                      className="text-xs px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                    >
+                      Clear Route
+                    </button>
+                  ) : (
+                    <>
+                      {/* Separated transportation mode selection */}
+                      <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg px-1">
+                        <button
+                          onClick={() => setTravelMode("DRIVING")}
+                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                            travelMode === "DRIVING"
+                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                              : "text-slate-600 dark:text-slate-400"
+                          }`}
+                          title="Driving"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="h-3 w-3 mr-1"
+                            viewBox="0 0 512 512"
+                            fill="currentColor"
+                          >
+                            <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
+                          </svg>
+                          Car
+                        </button>
+                        <button
+                          onClick={() => setTravelMode("TRANSIT")}
+                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                            travelMode === "TRANSIT"
+                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                              : "text-slate-600 dark:text-slate-400"
+                          }`}
+                          title="Public Transit"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="h-3 w-3 mr-1"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                          </svg>
+                          Transit
+                        </button>
+                        <button
+                          onClick={() => setTravelMode("WALKING")}
+                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                            travelMode === "WALKING"
+                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                              : "text-slate-600 dark:text-slate-400"
+                          }`}
+                          title="Walking"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="h-3 w-3 mr-1" 
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                          >
+                            <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
+                          </svg>
+                          Walk
+                        </button>
+                      </div>
+
+                      {/* Separate Create Route button */}
+                      <button
+                        onClick={calculateRouteForLocations}
+                        disabled={isCalculatingRoute}
+                        className="flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
+                      >
+                        <MdDirections className="text-sm" />
+                        {isCalculatingRoute
+                          ? "Calculating..."
+                          : `Create ${
+                              travelMode === "DRIVING"
+                                ? "Driving"
+                                : travelMode === "TRANSIT"
+                                ? "Transit"
+                                : "Walking"
+                            } Route`}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Route summary section */}
+            {routeInfo && (
+              <div className="p-3 bg-green-50 dark:bg-green-900/20 border-b dark:border-slate-700">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h4 className="text-sm font-medium text-green-700 dark:text-green-400">
+                      {routeInfo.total.mode === "DRIVING"
+                        ? "🚗"
+                        : routeInfo.total.mode === "TRANSIT"
+                        ? "🚆"
+                        : "🚶"}{" "}
+                      Route: {locations[0].name || locations[0].locationName} →{" "}
+                      {locations[locations.length - 1].name ||
+                        locations[locations.length - 1].locationName}
+                    </h4>
+                    <p className="text-xs text-green-600 dark:text-green-500 mt-1">
+                      Total: {routeInfo.total.distance} (
+                      {routeInfo.total.duration})
+                    </p>
                   </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : content ? (
-        <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg p-4 text-center text-slate-500 dark:text-slate-400">
-          No locations mentioned in your note. Type @ to add locations.
-        </div>
-      ) : null}
-    </div>
-  );
-});
+                </div>
+              </div>
+            )}
+
+            <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
+              {locations.map((location, idx) => (
+                <li
+                  key={idx}
+                  className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
+                  onClick={() => {
+                    // Center map on this location
+                    if (mapRef.current) {
+                      mapRef.current.panTo(location.location);
+                      mapRef.current.setZoom(15);
+                    }
+                    handleMarkerClick(location);
+                  }}
+                >
+                  <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
+                    {idx + 1}
+                  </span>
+                  <div className="flex-grow">
+                    <span className="text-sm dark:text-white font-medium">
+                      {location.name || location.locationName}
+                    </span>
+                    {location.address && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
+                        {location.address}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Show leg information if route is calculated */}
+                  {routeInfo && idx < locations.length - 1 && (
+                    <div className="text-right ml-2">
+                      <div className="text-xs text-green-600 dark:text-green-500">
+                        {routeInfo.legs[idx].distance}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {routeInfo.legs[idx].duration}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : content ? (
+          <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg p-4 text-center text-slate-500 dark:text-slate-400">
+            No locations mentioned in your note. Type @ to add locations.
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+);
 
 export default MapView;

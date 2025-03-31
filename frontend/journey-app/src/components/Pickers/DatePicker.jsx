@@ -27,6 +27,36 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const modalRef = useRef(null);
+  const [adjustedPosition, setAdjustedPosition] = useState({ top: 0, left: 0 });
+
+  // Update position when component mounts or position changes
+  useEffect(() => {
+    if (isOpen && position) {
+      // Calculate adjustments to ensure the picker stays within viewport
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      
+      // Ppicker dimensions
+      const pickerWidth = 280;
+      const pickerHeight = 420;
+      
+      let { top, left } = position;
+      
+      // Adjust if too close to right edge of viewport
+      if (left + pickerWidth > viewportWidth - 20) {
+        left = Math.max(20, viewportWidth - pickerWidth - 20);
+      }
+      left += 30; // Add some padding from the left edge
+      
+      // Adjust if too close to bottom edge of viewport
+      if (top + pickerHeight > viewportHeight - 20) {
+        top = Math.max(20, viewportHeight - pickerHeight - 20);
+        top -= 80; // Add some padding from the bottom
+      }
+      
+      setAdjustedPosition({ top, left });
+    }
+  }, [isOpen, position]);
 
   // Add click outside handler
   useEffect(() => {
@@ -128,10 +158,10 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
   return (
     <div
       ref={modalRef}
-      className="absolute z-20 bg-white dark:bg-slate-800 rounded-lg shadow-lg border dark:border-slate-700"
+      className="fixed z-20 bg-white dark:bg-slate-800 rounded-lg shadow-lg border dark:border-slate-700"
       style={{
-        top: `${position?.top || 0}px`,
-        left: `${position?.left || 0}px`,
+        top: `${adjustedPosition.top}px`,
+        left: `${adjustedPosition.left}px`,
       }}
     >
       <div className="p-3 border-b dark:border-slate-700">

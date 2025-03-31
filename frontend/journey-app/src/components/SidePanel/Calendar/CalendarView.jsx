@@ -26,7 +26,6 @@ const MONTHS = [
 const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
   
   const modalRef = useRef(null);
-  // Create a ref for the modal content
 
   // Handle outside click
   const handleOutsideClick = (e) => {
@@ -105,7 +104,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
         <div className="p-4">
           {dateInfo.times && dateInfo.times.length > 0 && (
             <div className="mb-4">
-              <h3 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2 flex items-center">
+              <h3 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-2 flex items-center">
                 <MdAccessTime className="mr-1" /> Times
               </h3>
               <ul className="space-y-1 pl-6">
@@ -114,7 +113,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
                     key={idx}
                     className="text-sm text-slate-600 dark:text-slate-400 flex items-center"
                   >
-                    <span className="h-2 w-2 rounded-full bg-green-500 mr-2"></span>
+                    <span className="h-2 w-2 rounded-full bg-red-500 mr-2"></span>
                     {time}
                   </li>
                 ))}
@@ -484,7 +483,7 @@ const CalendarView = ({ content }) => {
                   <div className="w-2 h-2 rounded-full bg-blue-500" />
                 )}
                 {hasTimes && (
-                  <div className="w-2 h-2 rounded-full bg-green-500" />
+                  <div className="w-2 h-2 rounded-full bg-red-500" />
                 )}
               </div>
             )}
