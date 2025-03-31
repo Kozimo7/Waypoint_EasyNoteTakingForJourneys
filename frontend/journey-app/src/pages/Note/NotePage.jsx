@@ -283,11 +283,6 @@ const NotePage = () => {
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
 
-    // Check if we have any complete tags in the current line
-    const completedTags = currentLine.match(
-      /(@location\{[^}]+\}|!date\{[^}]+\}|#time\{[^}]+\})/g
-    );
-
     // Check for location mentions (@)
     const atIndex = currentLine.lastIndexOf("@");
     if (atIndex !== -1 && cursorPos > currentLineStart + atIndex) {
@@ -523,16 +518,18 @@ const NotePage = () => {
           case "today":
             dateValue = new Date().toLocaleDateString();
             break;
-          case "tomorrow":
+          case "tomorrow": {
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
             dateValue = tomorrow.toLocaleDateString();
             break;
-          case "nextweek":
+          }
+          case "nextweek": {
             const nextWeek = new Date();
             nextWeek.setDate(nextWeek.getDate() + 7);
             dateValue = nextWeek.toLocaleDateString();
             break;
+          }
           case "custom":
             dateValue = "Custom Date"; // User can edit this placeholder
             break;
@@ -678,7 +675,7 @@ const NotePage = () => {
               }, 100);
             }}
           >
-            @{locationName}
+            {locationName}
           </span>
         );
 
@@ -716,7 +713,7 @@ const NotePage = () => {
             key={`date-${match.index}`}
             className="bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 font-medium px-1 py-0.5 rounded"
           >
-            !{dateValue}
+            {dateValue}
           </span>
         );
       }
@@ -728,7 +725,7 @@ const NotePage = () => {
             key={`time-${match.index}`}
             className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded"
           >
-            #{timeValue}
+            {timeValue}
           </span>
         );
       }
@@ -753,7 +750,7 @@ const NotePage = () => {
   const mapViewRef = useRef(null);
 
   // Handle route changes from MapView component
-  const handleRouteChange = (routeCreated) => {
+  const handleRouteChange = () => {
     // If a route was created, show preview mode
     if (!showPreview) {
       setShowPreview(true);

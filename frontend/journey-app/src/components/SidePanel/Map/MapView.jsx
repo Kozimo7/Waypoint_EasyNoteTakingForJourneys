@@ -174,6 +174,14 @@ export const MapView = forwardRef(({ content, onLocationClick, onRouteChange }, 
     }
   }, [content, isLoaded, mapReady]);
 
+  // Handle map click to close info window
+  const onMapClick = useCallback(() => {
+    // Close the info window when clicking on the map
+    if (selectedMarker) {
+      setSelectedMarker(null);
+    }
+  }, [selectedMarker]);
+
   // Calculate route between locations
   const calculateRouteForLocations = async () => {
     if (locations.length < 2) {
@@ -369,6 +377,7 @@ export const MapView = forwardRef(({ content, onLocationClick, onRouteChange }, 
           center={defaultCenter}
           zoom={10}
           onLoad={onMapLoad}
+          onClick={onMapClick}
           options={{
             fullscreenControl: false,
             streetViewControl: true,

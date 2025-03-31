@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   MdChevronLeft,
   MdChevronRight,
@@ -6,32 +6,6 @@ import {
   MdAccessTime,
   MdClose,
 } from "react-icons/md";
-
-// Utility function to standardize date parsing
-const parseStandardizedDate = (dateStr) => {
-  // For DD/MM/YYYY format
-  if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
-    const parts = dateStr.split("/");
-    // Always interpret as DD/MM/YYYY
-    const day = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10) - 1;
-    const year = parseInt(parts[2], 10);
-
-    const date = new Date(year, month, day);
-    // Validate the date is legitimate
-    if (!isNaN(date.getTime())) {
-      return date;
-    }
-  }
-
-  // Try standard date parsing for other formats
-  const date = new Date(dateStr);
-  if (!isNaN(date.getTime())) {
-    return date;
-  }
-
-  return null; // Return null for invalid dates
-};
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
@@ -50,10 +24,9 @@ const MONTHS = [
 ];
 
 const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
-  if (!isOpen) return null;
-
+  
+  const modalRef = useRef(null);
   // Create a ref for the modal content
-  const modalRef = React.useRef(null);
 
   // Handle outside click
   const handleOutsideClick = (e) => {
@@ -61,9 +34,9 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
       onClose();
     }
   };
-
+  
   // Add/remove event listener
-  React.useEffect(() => {
+  useEffect(() => {
     if (isOpen) {
       document.addEventListener("mousedown", handleOutsideClick);
     }
@@ -71,7 +44,9 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, [isOpen, onClose]);
-
+  
+  if (!isOpen) return null;
+  
   const formatDate = (dateStr) => {
     try {
       // Handle common date formats
@@ -455,7 +430,6 @@ const CalendarView = ({ content }) => {
 
     // Add cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
-      const date = new Date(year, month, day);
       const isToday =
         today.getDate() === day &&
         today.getMonth() === month &&
