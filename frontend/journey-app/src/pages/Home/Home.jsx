@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar/Navbar";
 import NoteCard from "../../components/Cards/NoteCard";
 import Toast from "../../components/ToastMessage/Toast";
@@ -79,7 +79,9 @@ const Home = () => {
         setAllNotes(sortedNotes);
       }
     } catch (error) {
+      if (error.response?.status === 401) {
       console.log("An unexpected error occurred. Please try again.");
+      }
     }
   };
 
@@ -216,38 +218,48 @@ const Home = () => {
     onSearchNotes(tag);
   };
 
-  // Update the sortNotes function to prioritize pinned notes
-  const sortNotes = (notes, type) => {
-    if (!notes) return [];
-    
-    const sortedNotes = [...notes];
-    
-    // First, sort based on the selected criteria
-    let sortedByType;
-    switch (type) {
-      case 'date-newest':
-        sortedByType = sortedNotes.sort((a, b) => new Date(b.createdOn) - new Date(a.createdOn));
-        break;
-      case 'date-oldest':
-        sortedByType = sortedNotes.sort((a, b) => new Date(a.createdOn) - new Date(b.createdOn));
-        break;
-      case 'title-asc':
-        sortedByType = sortedNotes.sort((a, b) => a.title.localeCompare(b.title));
-        break;
-      case 'title-desc':
-        sortedByType = sortedNotes.sort((a, b) => b.title.localeCompare(a.title));
-        break;
-      default:
-        sortedByType = sortedNotes;
-    }
-    
-    // Then, ensure pinned notes are always at the top
-    // by separating pinned and unpinned notes, then concatenating them
-    const pinnedNotes = sortedByType.filter(note => note.isPinned);
-    const unpinnedNotes = sortedByType.filter(note => !note.isPinned);
-    
-    return [...pinnedNotes, ...unpinnedNotes];
-  };
+  // Update the date sorting in sortNotes function
+
+const sortNotes = (notes, type) => {
+  if (!notes) return [];
+  
+  const sortedNotes = [...notes];
+  
+  // First, sort based on the selected criteria
+  let sortedByType;
+  switch (type) {
+    case 'date-newest':
+      sortedByType = sortedNotes.sort((a, b) => {
+        // Use updatedOn for date comparison, fallback to createdOn if not available
+        const dateA = new Date(a.updatedOn || a.createdOn);
+        const dateB = new Date(b.updatedOn || b.createdOn);
+        return dateB - dateA;
+      });
+      break;
+    case 'date-oldest':
+      sortedByType = sortedNotes.sort((a, b) => {
+        // Use updatedOn for date comparison, fallback to createdOn if not available
+        const dateA = new Date(a.updatedOn || a.createdOn);
+        const dateB = new Date(b.updatedOn || b.createdOn);
+        return dateA - dateB;
+      });
+      break;
+    case 'title-asc':
+      sortedByType = sortedNotes.sort((a, b) => a.title.localeCompare(b.title));
+      break;
+    case 'title-desc':
+      sortedByType = sortedNotes.sort((a, b) => b.title.localeCompare(a.title));
+      break;
+    default:
+      sortedByType = sortedNotes;
+  }
+  
+  // Then, ensure pinned notes are always at the top
+  const pinnedNotes = sortedByType.filter(note => note.isPinned);
+  const unpinnedNotes = sortedByType.filter(note => !note.isPinned);
+  
+  return [...pinnedNotes, ...unpinnedNotes];
+};
 
   const handleSortChange = (newSortType) => {
     setSortType(newSortType);
@@ -286,12 +298,12 @@ const Home = () => {
 
       <div className="container mx-auto px-4">
         {allNotes.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-8">
             {allNotes.map((item) => (
               <NoteCard
                 key={item._id}
                 title={item.title}
-                date={item.createdOn}
+                date={item.updatedOn || item.createdOn} // Use updatedOn if available, otherwise fallback to createdOn
                 content={item.content}
                 tags={item.tags || []}
                 isPinned={item.isPinned}
@@ -324,7 +336,7 @@ const Home = () => {
       </button>
 
       {/* Toast notification */}
-      <div className="fixed top-7 right-4 z-50">
+      <div className="fixed top-14 right-4 z-50">
         <Toast
           isShown={showToastMsg.isShown}
           message={showToastMsg.message}

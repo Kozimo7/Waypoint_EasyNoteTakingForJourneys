@@ -183,36 +183,32 @@ app.put("/edit-note/:noteId", authentificateToken, async (req, res) => {
   }
 
   try {
-    const note = await Note.findOne({ _id: noteId, userId: user._id });
+    // Use findById instead of findOne to get a direct reference
+    const note = await Note.findById(noteId);
 
-    if (!note) {
+    if (!note || note.userId !== user._id) {
       return res.status(400).json({ error: true, message: "Note not found" });
     }
 
-    if (title) {
-      note.title = title;
-    }
-    if (content) {
-      note.content = content;
-    }
-    if (tags) {
-      note.tags = tags;
-    }
-    if (isPinned !== undefined) {
-      note.isPinned = isPinned;
-    }
-    if (colorIndex !== undefined) {
-      note.colorIndex = colorIndex;
-    }
+    // Only update fields that are provided
+    if (title !== undefined) note.title = title;
+    if (content !== undefined) note.content = content;
+    if (tags !== undefined) note.tags = tags;
+    if (isPinned !== undefined) note.isPinned = isPinned;
+    if (colorIndex !== undefined) note.colorIndex = colorIndex;
 
+    // Explicitly set updatedOn to now
+    note.updatedOn = new Date();
+    
     await note.save();
 
     return res.json({
       error: false,
       note,
-      message: "Note edited successfully",
+      message: "Note updated successfully",
     });
   } catch (error) {
+    console.error("Edit note error:", error);
     return res
       .status(500)
       .json({ error: true, message: "Internal Server Error" });
@@ -264,37 +260,35 @@ app.delete("/delete-note/:noteId", authentificateToken, async (req, res) => {
 });
 
 // Update isPinned value
-app.put(
-  "/update-note-pinned/:noteId",
-  authentificateToken,
-  async (req, res) => {
-    const noteId = req.params.noteId;
-    const { isPinned } = req.body;
-    const { user } = req.user;
+app.put("/update-note-pinned/:noteId", authentificateToken, async (req, res) => {
+  const noteId = req.params.noteId;
+  const { isPinned } = req.body;
+  const { user } = req.user;
 
-    try {
-      const note = await Note.findOne({ _id: noteId, userId: user._id });
+  try {
+    const note = await Note.findById(noteId);
 
-      if (!note) {
-        return res.status(400).json({ error: true, message: "Note not found" });
-      }
-
-      note.isPinned = isPinned;
-
-      await note.save();
-
-      return res.json({
-        error: false,
-        note,
-        message: "Note edited successfully",
-      });
-    } catch (error) {
-      return res
-        .status(500)
-        .json({ error: true, message: "Internal Server Error" });
+    if (!note || note.userId !== user._id) {
+      return res.status(400).json({ error: true, message: "Note not found" });
     }
+
+    note.isPinned = isPinned;
+    note.updatedOn = new Date();
+
+    await note.save();
+
+    return res.json({
+      error: false,
+      note,
+      message: "Note edited successfully",
+    });
+  } catch (error) {
+    console.error("Update pin error:", error);
+    return res
+      .status(500)
+      .json({ error: true, message: "Internal Server Error" });
   }
-);
+});
 
 // Search Notes
 app.get("/search-notes", authentificateToken, async (req, res) => {

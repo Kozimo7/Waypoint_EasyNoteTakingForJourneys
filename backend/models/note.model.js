@@ -30,8 +30,26 @@ const noteSchema = new Schema({
   },
   createdOn: {
     type: Date,
-    default: new Date().getTime(),
+    default: Date.now,
   },
+  updatedOn: {
+    type: Date,
+    default: Date.now,
+  }
+}, {
+  // Disable automatic timestamp handling by mongoose
+  timestamps: false
+});
+
+// Modify pre-save middleware to only update updatedOn when document is modified
+noteSchema.pre('save', function(next) {
+  // Only update updatedOn if specific document fields are modified
+  if (this.isModified('title') || this.isModified('content') || 
+      this.isModified('tags') || this.isModified('isPinned') || 
+      this.isModified('colorIndex')) {
+    this.updatedOn = Date.now();
+  }
+  next();
 });
 
 module.exports = mongoose.model("Note", noteSchema);

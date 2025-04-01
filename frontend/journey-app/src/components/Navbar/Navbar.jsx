@@ -122,29 +122,36 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
 
   return (
     <div className="bg-white dark:bg-slate-800 flex items-center justify-between px-6 py-2 drop-shadow transition-colors">
-      <Link 
-        to="/dashboard" 
-        className="flex items-center gap-2 hover:opacity-90 transition-opacity"
-        onClick={handleLogoClick}
-      >
-        <img src={WaypointLogo} alt="Waypoint" className="w-10 h-10" />
-        <h2 className="text-xl font-medium text-black dark:text-white">Waypoint</h2>
-      </Link>
-
-      <div className="flex-grow mx-10 flex items-center">
-        {onSearchNotes && (
-          <SearchBar
-            value={searchQuery}
-            onChange={({ target }) => {
-              setSearchQuery(target.value);
-            }}
-            handleSearch={handleSearch}
-            onClearSearch={onClearSearch}
-          />
-        )}
+      {/* Logo section - keep left-aligned */}
+      <div className="flex-shrink-0">
+        <Link 
+          to="/dashboard" 
+          className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+          onClick={handleLogoClick}
+        >
+          <img src={WaypointLogo} alt="Waypoint" className="w-10 h-10" />
+          <h2 className="text-xl font-medium text-black dark:text-white">Waypoint</h2>
+        </Link>
       </div>
 
-      <div className="flex items-center gap-4">
+      {/* Search bar section - centered with fixed width */}
+      <div className="flex-grow flex justify-center">
+        <div className="w-full max-w-md">
+          {onSearchNotes && (
+            <SearchBar
+              value={searchQuery}
+              onChange={({ target }) => {
+                setSearchQuery(target.value);
+              }}
+              handleSearch={handleSearch}
+              onClearSearch={onClearSearch}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* Controls section - keep right-aligned */}
+      <div className="flex items-center gap-4 flex-shrink-0">
         {/* Sort Button */}
         {onSortChange && (
           <div className="relative">

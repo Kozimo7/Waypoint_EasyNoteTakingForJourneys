@@ -170,7 +170,9 @@ const NotePage = () => {
         }
       }
     } catch (error) {
+      if (error.response?.status === 401) {
       setError("Failed to load note. Please try again.");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -191,8 +193,10 @@ const NotePage = () => {
           "pin"
         );
       } catch (error) {
+        if (error.response?.status === 401) {
         setError("Failed to update pin status. Please try again.");
         setIsPinned(!pinValue);
+        }
       }
     }
   };

@@ -147,14 +147,38 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
                 Context
               </h3>
               <div className="max-h-60 overflow-y-auto pr-2">
-                {dateInfo.contexts.map((context, idx) => (
-                  <p
-                    key={idx}
-                    className="text-sm text-slate-600 dark:text-slate-400 mb-2"
-                  >
-                    {context}
-                  </p>
-                ))}
+                {dateInfo.contexts.map((context, idx) => {
+                  // Process context to colorize location and time mentions
+                  let processedContext = context;
+                  
+                  // Highlight locations in blue
+                  dateInfo.locations && dateInfo.locations.forEach(location => {
+                    if (processedContext.includes(location)) {
+                      processedContext = processedContext.replace(
+                        location,
+                        `<span class="text-blue-600 dark:text-blue-400 font-medium">${location}</span>`
+                      );
+                    }
+                  });
+                  
+                  // Highlight times in red
+                  dateInfo.times && dateInfo.times.forEach(time => {
+                    if (processedContext.includes(time)) {
+                      processedContext = processedContext.replace(
+                        time,
+                        `<span class="text-red-600 dark:text-red-400 font-medium">${time}</span>`
+                      );
+                    }
+                  });
+                  
+                  return (
+                    <p
+                      key={idx}
+                      className="text-sm text-slate-600 dark:text-slate-400 mb-2"
+                      dangerouslySetInnerHTML={{ __html: processedContext }}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}

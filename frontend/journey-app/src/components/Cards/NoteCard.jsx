@@ -113,19 +113,20 @@ const NoteCard = ({
 
   return (
     <div
-      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
+      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[220px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
       onClick={handleCardClick}
     >
+      {/* Card Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h6 className="text-base font-medium dark:text-white">{title}</h6>
+        <div className="overflow-hidden">
+          <h6 className="text-base font-medium dark:text-white truncate">{title}</h6>
           <span className="text-sm text-slate-500 dark:text-slate-400">
-            {moment(date).format("Do MMMM YYYY")}
+            Last modified: {moment(date).format("Do MMM YYYY")}
           </span>
         </div>
 
         <MdOutlinePushPin
-          className={`text-xl icon-btn ${
+          className={`text-xl icon-btn flex-shrink-0 ${
             isPinned
               ? "text-primary dark:text-primary"
               : "text-slate-400 dark:text-slate-400"
@@ -135,12 +136,14 @@ const NoteCard = ({
         />
       </div>
 
-      <p className="text-sm text-slate-600 dark:text-slate-300 mt-3 line-clamp-2">
-        {content?.slice(0, 75)}
+      {/* Card Content - Make this flex-grow to take available space */}
+      <p className="text-sm text-slate-600 dark:text-slate-300 mt-3 flex-grow line-clamp-2 overflow-hidden">
+        {content ? (content.length > 120 ? content.slice(0, 120) + '...' : content) : ''}
       </p>
 
+      {/* Card Footer - Add max-height to prevent tag overflow from expanding card */}
       <div className="flex items-center justify-between mt-3">
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1 overflow-hidden max-h-[32px]">
           {tags.map((tag, index) => (
             <span
               key={index}
@@ -149,14 +152,15 @@ const NoteCard = ({
                 onTagClick && onTagClick(tag);
               }}
               data-ignore-card-click="true"
-              className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center"
+              className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center truncate max-w-[100px]"
             >
-              <MdTag className="mr-1" /> {tag}
+              <MdTag className="mr-1 flex-shrink-0" />
+              <span className="truncate">{tag}</span>
             </span>
           ))}
         </div>
 
-        <div className="flex items-center gap-3" data-ignore-card-click="true">
+        <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
           {/* Color picker button */}
           <div className="relative">
             <MdColorLens
@@ -165,7 +169,6 @@ const NoteCard = ({
               onClick={() => setShowColorPalette(!showColorPalette)}
               data-ignore-card-click="true"
             />
-
             {/* Color palette dropdown */}
             {showColorPalette && (
               <div 
