@@ -133,6 +133,10 @@ export const MapView = forwardRef(
       getRouteInformation: () => {
         return routeInfo;
       },
+      // Add this new method to expose locations
+      getLocations: () => {
+        return locations;
+      }
     }));
 
     const { isLoaded, loadError } = useJsApiLoader({
@@ -339,13 +343,29 @@ export const MapView = forwardRef(
         const formattedTotalDistance = (totalDistance / 1000).toFixed(1) + " km";
         const formattedTotalDuration = formatDuration(totalDuration);
     
+        // Create a more detailed route info object
         const routeInfoData = {
-          legs: allRouteLegs,
+          legs: dayLocations.map((loc, index) => {
+            if (index >= dayLocations.length - 1) return null; // Skip last location as it's not a "from" point
+            
+            // Find the corresponding route leg
+            const routeLeg = allRouteLegs[index];
+            if (!routeLeg) return null;
+            
+            return {
+              from: loc.name || loc.locationName,
+              to: dayLocations[index + 1].name || dayLocations[index + 1].locationName,
+              distance: routeLeg.distance,
+              duration: routeLeg.duration
+            };
+          }).filter(Boolean), // Remove null entries
           total: {
             distance: formattedTotalDistance,
             duration: formattedTotalDuration,
             mode: travelMode,
             day: currentDay.date,
+            // Add a list of all locations involved for easier matching
+            locations: dayLocations.map(loc => loc.name || loc.locationName)
           },
         };
     
@@ -358,10 +378,10 @@ export const MapView = forwardRef(
           mapRef.current.fitBounds(allBounds);
         }
     
-        // Notify parent
+        // Notify parent with more detailed information
         setTimeout(() => {
           if (onRouteChange) {
-            onRouteChange(true, currentDay.date);
+            onRouteChange(true, currentDay.date, routeInfoData);
           }
         }, 50);
       } catch (error) {
@@ -765,30 +785,30 @@ export const MapView = forwardRef(
               )}
 
               {locations.length >= 2 && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-start gap-2">
                   {multipleRouteData.length > 0 || routeData ? (
                     <button
                       onClick={clearRoute}
-                      className="text-xs px-2 py-1 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                      className="text-xs px-3 py-2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
                     >
                       Clear Route
                     </button>
                   ) : (
-                    <>
-                      {/* Separated transportation mode selection */}
-                      <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg px-1">
+                    <div className="flex gap-2">
+                      {/* Transportation mode selection (vertically stacked) */}
+                      <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
                         <button
                           onClick={() => setTravelMode("DRIVING")}
-                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
                             travelMode === "DRIVING"
                               ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                           }`}
                           title="Driving"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-3 w-3 mr-1"
+                            className="h-3.5 w-3.5 mr-1.5"
                             viewBox="0 0 512 512"
                             fill="currentColor"
                           >
@@ -798,16 +818,16 @@ export const MapView = forwardRef(
                         </button>
                         <button
                           onClick={() => setTravelMode("TRANSIT")}
-                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
                             travelMode === "TRANSIT"
                               ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                           }`}
                           title="Public Transit"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-3 w-3 mr-1"
+                            className="h-3.5 w-3.5 mr-1.5"
                             viewBox="0 0 24 24"
                             fill="currentColor"
                           >
@@ -817,16 +837,16 @@ export const MapView = forwardRef(
                         </button>
                         <button
                           onClick={() => setTravelMode("WALKING")}
-                          className={`flex items-center text-xs px-2 py-1 rounded-md transition-colors ${
+                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
                             travelMode === "WALKING"
                               ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
                           }`}
                           title="Walking"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-3 w-3 mr-1" 
+                            className="h-3.5 w-3.5 mr-1.5" 
                             viewBox="0 0 24 24"
                             fill="currentColor"
                           >
@@ -835,51 +855,46 @@ export const MapView = forwardRef(
                           Walk
                         </button>
                       </div>
-
-                      {/* Separate Create Route button */}
-                      <button
-                        onClick={calculateRouteForLocations}  // No parameter needed
-                        disabled={isCalculatingRoute}
-                        className="flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
-                      >
-                        <MdDirections className="text-sm" />
-                        {isCalculatingRoute
-                          ? "Calculating..."
-                          : `Create ${
-                              travelMode === "DRIVING"
-                                ? "Driving"
-                                : travelMode === "TRANSIT"
-                                ? "Transit"
-                                : "Walking"
-                            } Route for ${days[currentDayIndex]?.date || "All"}`}
-                      </button>
-
-                      {/* Add this to the UI near the route controls */}
-                      {/* Insert this right next to the "Create Route" button */}
-                      <>
-                        {days.length > 1 && (
-                          <div className="flex items-center ml-2">
-                            <button
-                              onClick={goToPreviousDay}
-                              disabled={currentDayIndex <= 0 || isCalculatingRoute}
-                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
-                            >
-                              ◀
-                            </button>
-                            <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                              {days[currentDayIndex]?.date || "All days"}
-                            </span>
-                            <button
-                              onClick={goToNextDay}
-                              disabled={currentDayIndex >= days.length - 1 || isCalculatingRoute}
-                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
-                            >
-                              ▶
-                            </button>
-                          </div>
-                        )}
-                      </>
-                    </>
+                        
+                      <div className="flex flex-col">
+                        {/* Create Route button - smaller size and width */}
+                        <button
+                          onClick={calculateRouteForLocations}
+                          disabled={isCalculatingRoute}
+                          className="flex items-center justify-center gap-1 text-xs h-full px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
+                        >
+                          <MdDirections className="text-sm" />
+                          <span className="whitespace-nowrap">
+                            {isCalculatingRoute
+                              ? "Calculating..."
+                              : `${travelMode === "DRIVING" ? "🚗 " : travelMode === "TRANSIT" ? "🚆 " : "🚶 "}Route`}
+                          </span>
+                        </button>
+                      </div>
+                          
+                      {/* Day navigation - moved below the route controls */}
+                      {days.length > 1 && (
+                        <div className="flex items-center">
+                          <button
+                            onClick={goToPreviousDay}
+                            disabled={currentDayIndex <= 0 || isCalculatingRoute}
+                            className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                          >
+                            ◀
+                          </button>
+                          <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                            {days[currentDayIndex]?.date || "All days"}
+                          </span>
+                          <button
+                            onClick={goToNextDay}
+                            disabled={currentDayIndex >= days.length - 1 || isCalculatingRoute}
+                            className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                          >
+                            ▶
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
               )}

@@ -63,6 +63,7 @@ const NotePage = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [currentRouteDay, setCurrentRouteDay] = useState(null);
+  const [detailedRouteInfo, setDetailedRouteInfo] = useState(null);
 
   useEffect(() => {
     getUserInfo();
@@ -627,6 +628,9 @@ const NotePage = () => {
   const renderHighlightedContent = () => {
     if (!content) return [];
 
+    // Get the locations from the map component
+    const locations = mapViewRef.current?.getLocations?.() || [];
+
     const parts = [];
     let lastIndex = 0;
     
@@ -636,20 +640,6 @@ const NotePage = () => {
   
     // Get route information if available
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
-  
-    // First, extract all locations and dates with positions
-    const locationRegex = /@location\{([^}]+)\}/g;
-    const dateRegex = /!date\{([^}]+)\}/g;
-    
-    const locationMatches = [...content.matchAll(locationRegex)].map(match => ({
-      name: match[1],
-      position: match.index
-    }));
-    
-    const dateMatches = [...content.matchAll(dateRegex)].map(match => ({
-      value: match[1],
-      position: match.index
-    }));
     
     // Determine the current section/day based on date position
     let currentSection = "before";
@@ -657,6 +647,10 @@ const NotePage = () => {
       currentSection = currentRouteDay;
     }
   
+    // Debug information
+    console.log("Current route day:", currentRouteDay);
+    console.log("Route info:", routeInfo);
+    
     while ((match = combinedRegex.exec(content)) !== null) {
       // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
@@ -690,49 +684,59 @@ const NotePage = () => {
       // Handle location mentions
       else if (matchedText.startsWith("@location")) {
         const locationName = match[2];
+        
+        // Find the corresponding location in the map data to get consistent naming
+        const correspondingMapLocation = locations.find(loc => 
+          loc.locationName === locationName || loc.name === locationName
+        );
+        
+        // Use the preferred name (map name if available, otherwise original name)
+        const displayName = correspondingMapLocation ? 
+          (correspondingMapLocation.name || correspondingMapLocation.locationName) : 
+          locationName;
+        
         parts.push(
           <span
             key={`loc-${match.index}`}
             className="bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
             onClick={() => {
               handleLocationClick({
-                locationName,
-                placeId: null,
+                locationName: displayName,
+                placeId: correspondingMapLocation?.placeId || null,
               });
               setActiveTab("map");
               setTimeout(() => {
                 if (mapViewRef.current) {
-                  mapViewRef.current.highlightLocation({ locationName });
+                  mapViewRef.current.highlightLocation({ locationName: displayName });
                 }
               }, 100);
             }}
           >
-            {locationName}
+            {displayName}
           </span>
         );
-  
-        // Add route information for locations, but only if they're in the current day's route
-        if (routeInfo && 
-            routeInfo.legs && 
-            routeInfo.total && 
-            (currentRouteDay === undefined || 
-             routeInfo.total.day === currentSection || 
-             (currentRouteDay === "All days" && !routeInfo.total.day))) {
-          
-          // Find this location in the route
-          const legIndex = routeInfo.legs.findIndex(leg => leg.from === locationName);
-          
-          if (legIndex !== -1) {
-            const routeLeg = routeInfo.legs[legIndex];
+      
+        // Add route information for locations...
+        if (routeInfo && routeInfo.legs && routeInfo.total) {
+          // Use the same displayName for route matching
+          const isRelevantRoute = 
+            currentRouteDay === undefined || 
+            routeInfo.total.day === currentSection || 
+            (currentRouteDay === "All days" && !routeInfo.total.day);
+      
+          if (isRelevantRoute) {
+            const routeLeg = routeInfo.legs.find(leg => leg.from === displayName);
             
-            parts.push(
-              <span
-                key={`route-${match.index}`}
-                className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
-              >
-                → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
-              </span>
-            );
+            if (routeLeg) {
+              parts.push(
+                <span
+                  key={`route-${match.index}`}
+                  className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
+                >
+                  → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
+                </span>
+              );
+            }
           }
         }
       }
@@ -769,14 +773,19 @@ const NotePage = () => {
   const mapViewRef = useRef(null);
 
   // Handle route changes from MapView component
-  const handleRouteChange = (hasRoute, day) => {
+  const handleRouteChange = (hasRoute, day, routeDetails) => {
     // If a route was created, show preview mode
-    if (!showPreview) {
+    if (!showPreview && hasRoute) {
       setShowPreview(true);
     }
   
     // Store the day information in a state variable
     setCurrentRouteDay(day);
+    
+    // Store the detailed route information if provided
+    if (routeDetails) {
+      setDetailedRouteInfo(routeDetails);
+    }
   
     // Force re-render of preview content
     setPreviewKey((prevKey) => prevKey + 1);
