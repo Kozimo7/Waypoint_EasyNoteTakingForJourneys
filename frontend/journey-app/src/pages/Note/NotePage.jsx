@@ -62,6 +62,7 @@ const NotePage = () => {
   const [suggestionType, setSuggestionType] = useState(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [currentRouteDay, setCurrentRouteDay] = useState(null);
 
   useEffect(() => {
     getUserInfo();
@@ -628,20 +629,34 @@ const NotePage = () => {
 
     const parts = [];
     let lastIndex = 0;
-
-    // Create combined regex to match all special types - location, date, and time
-    const combinedRegex =
-      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
+    
+    // Create combined regex to match all special types
+    const combinedRegex = /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
     let match;
-
+  
     // Get route information if available
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
-
-    // First, extract all locations to find sequence (only for locations)
+  
+    // First, extract all locations and dates with positions
     const locationRegex = /@location\{([^}]+)\}/g;
-    const locationMatches = [...content.matchAll(locationRegex)];
-    const locationNames = locationMatches.map((match) => match[1]);
-
+    const dateRegex = /!date\{([^}]+)\}/g;
+    
+    const locationMatches = [...content.matchAll(locationRegex)].map(match => ({
+      name: match[1],
+      position: match.index
+    }));
+    
+    const dateMatches = [...content.matchAll(dateRegex)].map(match => ({
+      value: match[1],
+      position: match.index
+    }));
+    
+    // Determine the current section/day based on date position
+    let currentSection = "before";
+    if (currentRouteDay && currentRouteDay !== "All days" && currentRouteDay !== "Before trip") {
+      currentSection = currentRouteDay;
+    }
+  
     while ((match = combinedRegex.exec(content)) !== null) {
       // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
@@ -652,27 +667,39 @@ const NotePage = () => {
           </span>
         );
       }
-
+  
       const matchedText = match[0];
-
+  
+      // Handle date mentions - use this to determine current section
+      if (matchedText.startsWith("!date")) {
+        const dateValue = match[3];
+        parts.push(
+          <span
+            key={`date-${match.index}`}
+            className={`bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 font-medium px-1 py-0.5 rounded ${
+              dateValue === currentRouteDay ? "ring-2 ring-orange-400 dark:ring-orange-500" : ""
+            }`}
+          >
+            {dateValue}
+          </span>
+        );
+        
+        // Update the current section for subsequent locations
+        currentSection = dateValue;
+      }
       // Handle location mentions
-      if (matchedText.startsWith("@location")) {
+      else if (matchedText.startsWith("@location")) {
         const locationName = match[2];
         parts.push(
           <span
             key={`loc-${match.index}`}
             className="bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
             onClick={() => {
-              // Call handleLocationClick with the location data
               handleLocationClick({
                 locationName,
-                placeId: null, // Will be resolved when needed
+                placeId: null,
               });
-
-              // Switch to map tab and highlight the location
               setActiveTab("map");
-
-              // Use a slight delay to ensure the map is rendered before trying to highlight
               setTimeout(() => {
                 if (mapViewRef.current) {
                   mapViewRef.current.highlightLocation({ locationName });
@@ -683,44 +710,31 @@ const NotePage = () => {
             {locationName}
           </span>
         );
-
-        // Add route information for locations
-        if (routeInfo && routeInfo.legs) {
-          const currentLocationIndex = locationNames.findIndex(
-            (name) => name === locationName
-          );
-
-          // If this isn't the last location, show route info to the next location
-          if (
-            currentLocationIndex < locationNames.length - 1 &&
-            currentLocationIndex !== -1
-          ) {
-            const routeLeg = routeInfo.legs[currentLocationIndex];
-
-            if (routeLeg) {
-              parts.push(
-                <span
-                  key={`route-${match.index}`}
-                  className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
-                >
-                  → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
-                </span>
-              );
-            }
+  
+        // Add route information for locations, but only if they're in the current day's route
+        if (routeInfo && 
+            routeInfo.legs && 
+            routeInfo.total && 
+            (currentRouteDay === undefined || 
+             routeInfo.total.day === currentSection || 
+             (currentRouteDay === "All days" && !routeInfo.total.day))) {
+          
+          // Find this location in the route
+          const legIndex = routeInfo.legs.findIndex(leg => leg.from === locationName);
+          
+          if (legIndex !== -1) {
+            const routeLeg = routeInfo.legs[legIndex];
+            
+            parts.push(
+              <span
+                key={`route-${match.index}`}
+                className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
+              >
+                → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
+              </span>
+            );
           }
         }
-      }
-      // Handle date mentions
-      else if (matchedText.startsWith("!date")) {
-        const dateValue = match[3];
-        parts.push(
-          <span
-            key={`date-${match.index}`}
-            className="bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 font-medium px-1 py-0.5 rounded"
-          >
-            {dateValue}
-          </span>
-        );
       }
       // Handle time mentions
       else if (matchedText.startsWith("#time")) {
@@ -734,10 +748,10 @@ const NotePage = () => {
           </span>
         );
       }
-
+  
       lastIndex = match.index + match[0].length;
     }
-
+  
     // Add the remaining text with whitespace preserved
     if (lastIndex < content.length) {
       const textAfter = content.substring(lastIndex);
@@ -747,7 +761,7 @@ const NotePage = () => {
         </span>
       );
     }
-
+  
     return parts;
   };
 
@@ -755,12 +769,15 @@ const NotePage = () => {
   const mapViewRef = useRef(null);
 
   // Handle route changes from MapView component
-  const handleRouteChange = () => {
+  const handleRouteChange = (hasRoute, day) => {
     // If a route was created, show preview mode
     if (!showPreview) {
       setShowPreview(true);
     }
-
+  
+    // Store the day information in a state variable
+    setCurrentRouteDay(day);
+  
     // Force re-render of preview content
     setPreviewKey((prevKey) => prevKey + 1);
   };

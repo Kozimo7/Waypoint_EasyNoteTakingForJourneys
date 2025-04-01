@@ -104,6 +104,8 @@ export const MapView = forwardRef(
     const processedContentRef = useRef("");
     const [travelMode, setTravelMode] = useState("DRIVING");
     const [multipleRouteData, setMultipleRouteData] = useState([]);
+    const [days, setDays] = useState([]);
+    const [currentDayIndex, setCurrentDayIndex] = useState(0);
 
     // Expose methods to parent components
     useImperativeHandle(ref, () => ({
@@ -240,170 +242,135 @@ export const MapView = forwardRef(
       }
     }, [selectedMarker]);
 
-    // Update the calculateRouteForLocations function to use multiple routes for all modes
+    // Update the calculateRouteForLocations function to always work with the current day's locations
     const calculateRouteForLocations = async () => {
-      if (locations.length < 2) {
-        alert("You need at least two locations to create a route");
+      // Get locations for the current day
+      const currentDay = days[currentDayIndex];
+      if (!currentDay) {
+        alert("No day selected");
         return;
       }
-
+      
+      // Get locations from the current day
+      const dayLocationNames = currentDay.locations || [];
+      
+      if (!dayLocationNames || dayLocationNames.length < 2) {
+        alert(`You need at least two locations on "${currentDay.date}" to create a route`);
+        return;
+      }
+      
+      // Better matching logic that handles both name fields
+      const dayLocations = locations.filter(loc => {
+        // Get both possible names for this location
+        const locName = loc.name || "";
+        const locInputName = loc.locationName || "";
+        
+        // Check if any dayLocationName matches either name
+        return dayLocationNames.some(dayName => 
+          dayName === locName || dayName === locInputName
+        );
+      });
+      
+      // Debug information to help troubleshoot
+      console.log("Day:", currentDay.date);
+      console.log("Day location names:", dayLocationNames);
+      console.log("Found locations:", dayLocations.map(l => l.name || l.locationName));
+      
+      if (dayLocations.length < 2) {
+        alert(`Could not find enough valid locations for "${currentDay.date}"`);
+        return;
+      }
+  
+      // Rest of the function remains the same
       setIsCalculatingRoute(true);
-      setMultipleRouteData([]); // Clear previous routes
-      setRouteData(null); // Clear single route data
-
+      setMultipleRouteData([]);
+      setRouteData(null);
+  
       try {
         const directionsService = new window.google.maps.DirectionsService();
-
-        // For locations > 2, we'll use segment-by-segment routing for all modes
-        if (locations.length > 2) {
-          // Create individual route legs
-          let allRouteLegs = [];
-          let totalDistance = 0;
-          let totalDuration = 0;
-          let allBounds = new window.google.maps.LatLngBounds();
-          let allRouteResults = []; // Store all route results
-
-          // Process each pair of locations to create a leg
-          for (let i = 0; i < locations.length - 1; i++) {
-            const origin = locations[i].location;
-            const destination = locations[i + 1].location;
-
-            const legResult = await directionsService.route({
-              origin,
-              destination,
-              travelMode: window.google.maps.TravelMode[travelMode],
-            });
-
-            if (legResult.status === "OK") {
-              // Extend bounds to include this leg
-              if (legResult.routes[0].bounds) {
-                allBounds.union(legResult.routes[0].bounds);
-              }
-
-              // Extract route information
-              const leg = legResult.routes[0].legs[0];
-              totalDistance += leg.distance.value;
-              totalDuration += leg.duration.value;
-
-              allRouteLegs.push({
-                from: locations[i].name || locations[i].locationName,
-                to: locations[i + 1].name || locations[i + 1].locationName,
-                distance: leg.distance.text,
-                duration: leg.duration.text,
-              });
-
-              // Store each result for rendering
-              allRouteResults.push({
-                directions: legResult,
-                index: i,
-                fromLocation: locations[i],
-                toLocation: locations[i + 1],
-              });
-            } else {
-              throw new Error(
-                `Could not calculate ${travelMode.toLowerCase()} route for leg ${
-                  i + 1
-                }`
-              );
-            }
-          }
-
-          // Format total distance and duration
-          const formattedTotalDistance =
-            (totalDistance / 1000).toFixed(1) + " km";
-          const formattedTotalDuration = formatDuration(totalDuration);
-
-          const routeInfoData = {
-            legs: allRouteLegs,
-            total: {
-              distance: formattedTotalDistance,
-              duration: formattedTotalDuration,
-              mode: travelMode,
-            },
-          };
-
-          // Store all route legs for rendering
-          setMultipleRouteData(allRouteResults);
-          setRouteInfo(routeInfoData);
-
-          // Fit map to show all locations
-          if (mapRef.current) {
-            mapRef.current.fitBounds(allBounds);
-          }
-
-          // Notify parent
-          setTimeout(() => {
-            if (onRouteChange) {
-              onRouteChange(true);
-            }
-          }, 50);
-        } else {
-          // For just 2 locations, use standard approach
-          const origin = locations[0].location;
-          const destination = locations[1].location;
-
-          const result = await directionsService.route({
+    
+        // Create individual route legs
+        let allRouteLegs = [];
+        let totalDistance = 0;
+        let totalDuration = 0;
+        let allBounds = new window.google.maps.LatLngBounds();
+        let allRouteResults = [];
+    
+        // Process each pair of locations to create a leg
+        for (let i = 0; i < dayLocations.length - 1; i++) {
+          const origin = dayLocations[i].location;
+          const destination = dayLocations[i + 1].location;
+    
+          const legResult = await directionsService.route({
             origin,
             destination,
             travelMode: window.google.maps.TravelMode[travelMode],
           });
-
-          if (result.status === "OK") {
-            // For consistent UI, also use the multiple route data approach
-            const leg = result.routes[0].legs[0];
-
-            const routeLeg = {
-              from: locations[0].name || locations[0].locationName,
-              to: locations[1].name || locations[1].locationName,
+    
+          if (legResult.status === "OK") {
+            // Same processing as before
+            if (legResult.routes[0].bounds) {
+              allBounds.union(legResult.routes[0].bounds);
+            }
+    
+            const leg = legResult.routes[0].legs[0];
+            totalDistance += leg.distance.value;
+            totalDuration += leg.duration.value;
+    
+            allRouteLegs.push({
+              from: dayLocations[i].name || dayLocations[i].locationName,
+              to: dayLocations[i + 1].name || dayLocations[i + 1].locationName,
               distance: leg.distance.text,
               duration: leg.duration.text,
-            };
-
-            const routeInfoData = {
-              legs: [routeLeg],
-              total: {
-                distance: leg.distance.text,
-                duration: leg.duration.text,
-                mode: travelMode,
-              },
-            };
-
-            // Store as a single segment in multipleRouteData
-            setMultipleRouteData([
-              {
-                directions: result,
-                index: 0,
-                fromLocation: locations[0],
-                toLocation: locations[1],
-              },
-            ]);
-
-            setRouteInfo(routeInfoData);
-
-            // Fit map to show the entire route
-            if (mapRef.current && result.routes[0].bounds) {
-              mapRef.current.fitBounds(result.routes[0].bounds);
-            }
-
-            // Add a small delay before notifying parent to ensure state is updated
-            setTimeout(() => {
-              if (onRouteChange) {
-                onRouteChange(true);
-              }
-            }, 50);
+            });
+    
+            allRouteResults.push({
+              directions: legResult,
+              index: i,
+              fromLocation: dayLocations[i],
+              toLocation: dayLocations[i + 1],
+            });
           } else {
-            throw new Error(
-              `Could not calculate ${travelMode.toLowerCase()} route`
-            );
+            throw new Error(`Could not calculate ${travelMode.toLowerCase()} route for leg ${i + 1}`);
           }
         }
+    
+        // Format total distance and duration
+        const formattedTotalDistance = (totalDistance / 1000).toFixed(1) + " km";
+        const formattedTotalDuration = formatDuration(totalDuration);
+    
+        const routeInfoData = {
+          legs: allRouteLegs,
+          total: {
+            distance: formattedTotalDistance,
+            duration: formattedTotalDuration,
+            mode: travelMode,
+            day: currentDay.date,
+          },
+        };
+    
+        // Store all route legs for rendering
+        setMultipleRouteData(allRouteResults);
+        setRouteInfo(routeInfoData);
+    
+        // Fit map to show all locations
+        if (mapRef.current) {
+          mapRef.current.fitBounds(allBounds);
+        }
+    
+        // Notify parent
+        setTimeout(() => {
+          if (onRouteChange) {
+            onRouteChange(true, currentDay.date);
+          }
+        }, 50);
       } catch (error) {
         console.error("Error calculating route:", error);
         alert(
           "Could not calculate route between these locations. " +
-            (travelMode === "TRANSIT"
-              ? "Public transportation might not be available for some legs of this journey."
-              : "Please try a different travel mode or locations.")
+          (travelMode === "TRANSIT"
+            ? "Public transportation might not be available for some legs of this journey."
+            : "Please try a different travel mode or locations.")
         );
       } finally {
         setIsCalculatingRoute(false);
@@ -485,6 +452,117 @@ export const MapView = forwardRef(
       }, 50);
     };
 
+    // Fix for the organizeLocationsByDay function
+    const organizeLocationsByDay = useCallback(() => {
+      if (!content) return [];
+      
+      // Extract dates and locations with their positions
+      const dateRegex = /!date\{([^}]+)\}/g;
+      const locationRegex = /@location\{([^}]+)\}/g;
+      
+      const dates = [...content.matchAll(dateRegex)].map(match => ({
+        value: match[1],
+        position: match.index
+      }));
+      
+      const contentLocations = [...content.matchAll(locationRegex)].map(match => ({
+        // Store the locationName as it appears in content, not name
+        locationName: match[1],
+        position: match.index
+      }));
+      
+      // If no dates, all locations belong to one day
+      if (dates.length === 0) {
+        return contentLocations.length > 0 ? [{
+          date: "All days",
+          // Store locationName instead of name
+          locations: contentLocations.map(loc => loc.locationName)
+        }] : [];
+      }
+      
+      // Sort dates by position
+      dates.sort((a, b) => a.position - b.position);
+      
+      // Create days array
+      const daysArray = [];
+      
+      // Add locations before first date as "Before trip"
+      const beforeTripLocations = contentLocations
+        .filter(loc => loc.position < dates[0].position)
+        .map(loc => loc.locationName); // Use locationName
+      
+      if (beforeTripLocations.length > 0) {
+        daysArray.push({
+          date: "Before trip",
+          locations: beforeTripLocations
+        });
+      }
+      
+      // Add locations between dates
+      for (let i = 0; i < dates.length; i++) {
+        const currentDate = dates[i];
+        const nextDate = i < dates.length - 1 ? dates[i + 1] : null;
+        
+        const dayLocations = contentLocations
+          .filter(loc => 
+            loc.position > currentDate.position && 
+            (!nextDate || loc.position < nextDate.position)
+          )
+          .map(loc => loc.locationName); // Use locationName consistently
+        
+        daysArray.push({
+          date: currentDate.value,
+          locations: dayLocations
+        });
+      }
+      
+      return daysArray;
+    }, [content]);
+
+    // Add this effect to update days when content changes
+    useEffect(() => {
+      const newDays = organizeLocationsByDay();
+      setDays(newDays);
+      setCurrentDayIndex(0); // Reset to first day when content changes
+    }, [content, organizeLocationsByDay]);
+
+    // Add these functions for day navigation
+    const goToPreviousDay = () => {
+      if (currentDayIndex > 0) {
+        const newIndex = currentDayIndex - 1;
+        
+        // Clear any existing routes
+        clearRoute();
+        
+        // Just update the day index without creating a route
+        setCurrentDayIndex(newIndex);
+        
+        // Remove the automatic route calculation
+        // No longer automatically calculate routes when changing days
+      }
+    };
+    
+    const goToNextDay = () => {
+      if (currentDayIndex < days.length - 1) {
+        const newIndex = currentDayIndex + 1;
+        
+        // Clear any existing routes
+        clearRoute();
+        
+        // Just update the day index without creating a route
+        setCurrentDayIndex(newIndex);
+        
+        // Remove the automatic route calculation
+        // No longer automatically calculate routes when changing days
+      }
+    };
+    
+    // Additional debug function
+    useEffect(() => {
+      console.log("Days data:", days);
+      console.log("Current locations:", locations);
+    }, [days, locations]);
+
     if (loadError)
       return (
         <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
@@ -533,34 +611,78 @@ export const MapView = forwardRef(
               ],
             }}
           >
-            {locations.map((location, idx) => (
-              <Marker
-                key={`${location.placeId || location.locationName}-${idx}`}
-                position={location.location}
-                title={location.name || location.locationName}
-                onClick={() => handleMarkerClick(location)}
-                onLoad={(marker) => {
-                  if (location.placeId) {
-                    markersRef.current[location.placeId] = marker;
-                  }
-                }}
-                animation={window.google.maps.Animation.DROP}
-                label={{
-                  text: `${idx + 1}`,
-                  color: "#00008B",
-                  fontWeight: "bold",
-                }}
-                icon={{
-                  path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                  fillColor: "#3B82F6",
-                  fillOpacity: 1,
-                  strokeWeight: 2,
-                  strokeColor: "#00008B",
-                  scale: 1.5,
-                  anchor: new window.google.maps.Point(12, 24),
-                }}
-              />
-            ))}
+            {/* Only show markers for current day if days exist */}
+            {days.length > 0 && days[currentDayIndex] ? 
+              locations
+                .filter(location => {
+                  // Get the current day's location names
+                  const dayLocationNames = days[currentDayIndex].locations || [];
+                  const locName = location.name || "";
+                  const locInputName = location.locationName || "";
+                  
+                  // Check if this location belongs to the current day
+                  return dayLocationNames.some(dayName => 
+                    dayName === locName || dayName === locInputName
+                  );
+                })
+                .map((location, idx) => (
+                  <Marker
+                    key={`${location.placeId || location.locationName}-${idx}`}
+                    position={location.location}
+                    title={location.name || location.locationName}
+                    onClick={() => handleMarkerClick(location)}
+                    onLoad={(marker) => {
+                      if (location.placeId) {
+                        markersRef.current[location.placeId] = marker;
+                      }
+                    }}
+                    animation={window.google.maps.Animation.DROP}
+                    label={{
+                      text: `${idx + 1}`,
+                      color: "#00008B",
+                      fontWeight: "bold",
+                    }}
+                    icon={{
+                      path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                      fillColor: "#3B82F6",
+                      fillOpacity: 1,
+                      strokeWeight: 2,
+                      strokeColor: "#00008B",
+                      scale: 1.5,
+                      anchor: new window.google.maps.Point(12, 24),
+                    }}
+                  />
+                ))
+              : locations.map((location, idx) => (
+                // Original marker rendering
+                <Marker
+                  key={`${location.placeId || location.locationName}-${idx}`}
+                  position={location.location}
+                  title={location.name || location.locationName}
+                  onClick={() => handleMarkerClick(location)}
+                  onLoad={(marker) => {
+                    if (location.placeId) {
+                      markersRef.current[location.placeId] = marker;
+                    }
+                  }}
+                  animation={window.google.maps.Animation.DROP}
+                  label={{
+                    text: `${idx + 1}`,
+                    color: "#00008B",
+                    fontWeight: "bold",
+                  }}
+                  icon={{
+                    path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                    fillColor: "#3B82F6",
+                    fillOpacity: 1,
+                    strokeWeight: 2,
+                    strokeColor: "#00008B",
+                    scale: 1.5,
+                    anchor: new window.google.maps.Point(12, 24),
+                  }}
+                />
+              ))
+            }
 
             {selectedMarker && (
               <InfoWindow
@@ -716,7 +838,7 @@ export const MapView = forwardRef(
 
                       {/* Separate Create Route button */}
                       <button
-                        onClick={calculateRouteForLocations}
+                        onClick={calculateRouteForLocations}  // No parameter needed
                         disabled={isCalculatingRoute}
                         className="flex items-center gap-1 text-xs px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
                       >
@@ -729,8 +851,34 @@ export const MapView = forwardRef(
                                 : travelMode === "TRANSIT"
                                 ? "Transit"
                                 : "Walking"
-                            } Route`}
+                            } Route for ${days[currentDayIndex]?.date || "All"}`}
                       </button>
+
+                      {/* Add this to the UI near the route controls */}
+                      {/* Insert this right next to the "Create Route" button */}
+                      <>
+                        {days.length > 1 && (
+                          <div className="flex items-center ml-2">
+                            <button
+                              onClick={goToPreviousDay}
+                              disabled={currentDayIndex <= 0 || isCalculatingRoute}
+                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                            >
+                              ◀
+                            </button>
+                            <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                              {days[currentDayIndex]?.date || "All days"}
+                            </span>
+                            <button
+                              onClick={goToNextDay}
+                              disabled={currentDayIndex >= days.length - 1 || isCalculatingRoute}
+                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                            >
+                              ▶
+                            </button>
+                          </div>
+                        )}
+                      </>
                     </>
                   )}
                 </div>
@@ -748,9 +896,9 @@ export const MapView = forwardRef(
                         : routeInfo.total.mode === "TRANSIT"
                         ? "🚆"
                         : "🚶"}{" "}
-                      Route: {locations[0].name || locations[0].locationName} →{" "}
-                      {locations[locations.length - 1].name ||
-                        locations[locations.length - 1].locationName}
+                      {routeInfo.total.day && `${routeInfo.total.day}: `}
+                      Route: {routeInfo.legs[0].from} →{" "}
+                      {routeInfo.legs[routeInfo.legs.length - 1].to}
                     </h4>
                     <p className="text-xs text-green-600 dark:text-green-500 mt-1">
                       Total: {routeInfo.total.distance} (
@@ -761,47 +909,105 @@ export const MapView = forwardRef(
               </div>
             )}
 
+            {/* Modify the locations list rendering to show only current day's locations */}
             <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
-              {locations.map((location, idx) => (
-                <li
-                  key={idx}
-                  className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
-                  onClick={() => {
-                    // Center map on this location
-                    if (mapRef.current) {
-                      mapRef.current.panTo(location.location);
-                      mapRef.current.setZoom(15);
-                    }
-                    handleMarkerClick(location);
-                  }}
-                >
-                  <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
-                    {idx + 1}
-                  </span>
-                  <div className="flex-grow">
-                    <span className="text-sm dark:text-white font-medium">
-                      {location.name || location.locationName}
-                    </span>
-                    {location.address && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
-                        {location.address}
-                      </p>
-                    )}
-                  </div>
+              {/* Filter locations to show only those for the current day */}
+              {days[currentDayIndex] ? 
+                locations
+                  .filter(location => {
+                    // Get the current day's location names
+                    const dayLocationNames = days[currentDayIndex].locations || [];
+                    const locName = location.name || "";
+                    const locInputName = location.locationName || "";
+                    
+                    // Check if this location belongs to the current day
+                    return dayLocationNames.some(dayName => 
+                      dayName === locName || dayName === locInputName
+                    );
+                  })
+                  .map((location, idx) => (
+                    <li
+                      key={idx}
+                      className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
+                      onClick={() => {
+                        // Center map on this location
+                        if (mapRef.current) {
+                          mapRef.current.panTo(location.location);
+                          mapRef.current.setZoom(15);
+                        }
+                        handleMarkerClick(location);
+                      }}
+                    >
+                      <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
+                        {idx + 1}
+                      </span>
+                      <div className="flex-grow">
+                        <span className="text-sm dark:text-white font-medium">
+                          {location.name || location.locationName}
+                        </span>
+                        {location.address && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
+                            {location.address}
+                          </p>
+                        )}
+                      </div>
 
-                  {/* Show leg information if route is calculated */}
-                  {routeInfo && idx < locations.length - 1 && (
-                    <div className="text-right ml-2">
-                      <div className="text-xs text-green-600 dark:text-green-500">
-                        {routeInfo.legs[idx].distance}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">
-                        {routeInfo.legs[idx].duration}
-                      </div>
+                      {/* Show leg information if route is calculated */}
+                      {routeInfo && multipleRouteData.length > 0 && (
+                        <div className="text-right ml-2">
+                          {(() => {
+                            // Find the route leg where this location is the origin
+                            const legIndex = routeInfo.legs.findIndex(leg => 
+                              (leg.from === (location.name || location.locationName))
+                            );
+                            
+                            if (legIndex !== -1) {
+                              return (
+                                <>
+                                  <div className="text-xs text-green-600 dark:text-green-500">
+                                    {routeInfo.legs[legIndex].distance}
+                                  </div>
+                                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                                    {routeInfo.legs[legIndex].duration}
+                                  </div>
+                                </>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </div>
+                      )}
+                    </li>
+                  ))
+                : locations.map((location, idx) => (
+                  // Original rendering for when no days are defined
+                  <li
+                    key={idx}
+                    className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
+                    onClick={() => {
+                      if (mapRef.current) {
+                        mapRef.current.panTo(location.location);
+                        mapRef.current.setZoom(15);
+                      }
+                      handleMarkerClick(location);
+                    }}
+                  >
+                    <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
+                      {idx + 1}
+                    </span>
+                    <div className="flex-grow">
+                      <span className="text-sm dark:text-white font-medium">
+                        {location.name || location.locationName}
+                      </span>
+                      {location.address && (
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
+                          {location.address}
+                        </p>
+                      )}
                     </div>
-                  )}
-                </li>
-              ))}
+                  </li>
+                ))
+              }
             </ul>
           </div>
         ) : content ? (
