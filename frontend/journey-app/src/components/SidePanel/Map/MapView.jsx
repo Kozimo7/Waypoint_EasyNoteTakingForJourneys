@@ -604,8 +604,8 @@ export const MapView = forwardRef(
     
     // Additional debug function
     useEffect(() => {
-      console.log("Days data:", days);
-      console.log("Current locations:", locations);
+      // console.log("Days data:", days);
+      // console.log("Current locations:", locations);
     }, [days, locations]);
 
     if (loadError)
