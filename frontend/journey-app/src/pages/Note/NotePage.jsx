@@ -742,7 +742,20 @@ const NotePage = () => {
                 : ""
             }`}
           >
-            <span className="mr-1">📅</span> {/* Calendar emoji for visual distinction */}
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              className="h-4 w-4 mr-1.5"
+              fill="none" 
+              viewBox="0 0 24 24" 
+              stroke="currentColor"
+            >
+              <path 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                strokeWidth={2} 
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" 
+              />
+            </svg>
             {dateValue}
           </span>
         );
@@ -785,7 +798,26 @@ const NotePage = () => {
               }, 100);
             }}
           >
-            <span className="mr-1">📍</span> {/* Location pin emoji */}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-4 w-4 mr-1.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+              />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+            </svg>
             {displayName}
           </span>
         );
@@ -809,7 +841,20 @@ const NotePage = () => {
                   key={`route-${match.index}`}
                   className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
                 >
-                  <span className="mr-1">➡️</span> {/* Arrow emoji */}
+                  <svg 
+                    xmlns="http://www.w3.org/2000/svg" 
+                    className="h-4 w-4 mr-1.5"
+                    fill="none" 
+                    viewBox="0 0 24 24" 
+                    stroke="currentColor"
+                  >
+                    <path 
+                      strokeLinecap="round" 
+                      strokeLinejoin="round" 
+                      strokeWidth={2} 
+                      d="M17 8l4 4m0 0l-4 4m4-4H3" 
+                    />
+                  </svg>
                   {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
                 </span>
               );
@@ -828,7 +873,20 @@ const NotePage = () => {
             key={`time-${match.index}`}
             className="inline-flex items-center bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
           >
-            <span className="mr-1">🕒</span> {/* Clock emoji */}
+            <svg 
+              xmlns="http://www.w3.org/2000/svg" 
+              className="h-4 w-4 mr-1.5"
+              fill="none" 
+              viewBox="0 0 24 24" 
+              stroke="currentColor"
+            >
+              <path 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                strokeWidth={2} 
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" 
+              />
+            </svg>
             {timeValue}
           </span>
         );
@@ -846,7 +904,7 @@ const NotePage = () => {
               className="inline-flex items-center flex-wrap gap-1 my-1"
             >
               {timeElement}
-              <span className="inline-flex items-center bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-2 py-1 rounded mx-1 my-0.5">
+              <span className="inline-flex items-center bg-zinc-200 text-zinc-700 dark:bg-zinc-900/20 dark:text-zinc-400 font-medium px-2 py-1 rounded mx-1 my-0.5">
                 {data.error ? (
                   <span className="text-red-500 text-xs flex items-center gap-1">
                     <svg
@@ -872,14 +930,27 @@ const NotePage = () => {
                     />
                     {data.temp !== null ? `${data.temp}°C ` : ""}
                     <span className="capitalize text-xs">
-                      {" " + data.description}
+                      {"-" + data.description}
                     </span>
                     {data.note && (
                       <span
-                        className="text-xs text-blue-500 ml-1 cursor-help"
+                        className="text-xs text-zinc-500 ml-1 cursor-help"
                         title={data.note}
                       >
-                        *
+                        <svg 
+                          xmlns="http://www.w3.org/2000/svg" 
+                          className="h-3 w-3"
+                          fill="none" 
+                          viewBox="0 0 24 24" 
+                          stroke="currentColor"
+                        >
+                          <path 
+                            strokeLinecap="round" 
+                            strokeLinejoin="round" 
+                            strokeWidth={2} 
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                          />
+                        </svg>
                       </span>
                     )}
                   </>
