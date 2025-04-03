@@ -4,9 +4,10 @@ import Navbar from "../../components/Navbar/Navbar";
 import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import TagInput from "../../components/Input/TagInput";
-import { MdDragHandle, MdSave } from "react-icons/md";
 import LocationModal from "../../components/Modals/LocationModal";
 import {
+  MdDragHandle,
+  MdSave,
   MdOutlineLocationOn,
   MdOutlineCalendarToday,
   MdOutlineAccessTime,
@@ -16,6 +17,7 @@ import TimePicker from "../../components/Pickers/TimePicker";
 import MapView from "../../components/SidePanel/Map/MapView";
 import CalendarView from "../../components/SidePanel/Calendar/CalendarView";
 import ChatView from "../../components/SidePanel/Chat/ChatView";
+import { getWeatherForecast } from "../../services/weatherService";
 
 const NotePage = () => {
   const { id } = useParams();
@@ -70,6 +72,11 @@ const NotePage = () => {
   const [initialTags, setInitialTags] = useState([]);
   const [initialIsPinned, setInitialIsPinned] = useState(false);
   const [initialColorIndex, setInitialColorIndex] = useState(0);
+
+  // Weather data variables
+  const [weatherData, setWeatherData] = useState({});
+  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
+  const [showWeather, setShowWeather] = useState(false);
 
   useEffect(() => {
     getUserInfo();
@@ -188,7 +195,7 @@ const NotePage = () => {
       }
     } catch (error) {
       if (error.response?.status === 401) {
-      setError("Failed to load note. Please try again.");
+        setError("Failed to load note. Please try again.");
       }
     } finally {
       setIsLoading(false);
@@ -211,8 +218,8 @@ const NotePage = () => {
         );
       } catch (error) {
         if (error.response?.status === 401) {
-        setError("Failed to update pin status. Please try again.");
-        setIsPinned(!pinValue);
+          setError("Failed to update pin status. Please try again.");
+          setIsPinned(!pinValue);
         }
       }
     }
@@ -236,25 +243,26 @@ const NotePage = () => {
         content: initialContent,
         tags: initialTags,
         isPinned: initialIsPinned,
-        colorIndex: initialColorIndex
+        colorIndex: initialColorIndex,
       };
-      
+
       const currentNote = {
         title,
         content,
         tags,
         isPinned,
-        colorIndex
+        colorIndex,
       };
-      
+
       // Compare if note data is identical
-      const hasNoChanges = 
+      const hasNoChanges =
         originalNote.title === currentNote.title &&
         originalNote.content === currentNote.content &&
-        JSON.stringify(originalNote.tags) === JSON.stringify(currentNote.tags) &&
+        JSON.stringify(originalNote.tags) ===
+          JSON.stringify(currentNote.tags) &&
         originalNote.isPinned === currentNote.isPinned &&
         originalNote.colorIndex === currentNote.colorIndex;
-      
+
       if (hasNoChanges) {
         showToastMessage("No changes to save", "info");
         return;
@@ -463,37 +471,47 @@ const NotePage = () => {
   // Helper function to calculate cursor position for dropdowns
   const calculateCursorPosition = (text, symbolPos) => {
     if (!textareaRef.current) return;
-  
+
     const textarea = textareaRef.current;
-    
+
     // Get the textarea's bounding rect relative to the viewport
     const textareaRect = textarea.getBoundingClientRect();
- 
+
     // Get the line where the symbol is
-    const symbolLineIndex = text.substring(0, symbolPos).split('\n').length - 1;
+    const symbolLineIndex = text.substring(0, symbolPos).split("\n").length - 1;
 
     // Get the symbol position within its line
-    const symbolLineStart = text.substring(0, symbolPos).lastIndexOf('\n') + 1;
+    const symbolLineStart = text.substring(0, symbolPos).lastIndexOf("\n") + 1;
     const symbolPositionInLine = symbolPos - symbolLineStart;
-    
+
     // Calculate approximate character width and line height
     const computedStyle = window.getComputedStyle(textarea);
     const fontSize = parseInt(computedStyle.fontSize);
-    const lineHeight = parseInt(computedStyle.lineHeight) || Math.round(fontSize * 1.2);
+    const lineHeight =
+      parseInt(computedStyle.lineHeight) || Math.round(fontSize * 1.2);
     const charWidth = fontSize * 0.6; // Approximation for character width
-    
+
     // Calculate the vertical position, accounting for scrolling
     const verticalPadding = parseInt(computedStyle.paddingTop);
-    const top = textareaRect.top + (symbolLineIndex * lineHeight) - textarea.scrollTop + verticalPadding + window.scrollY;
-    
+    const top =
+      textareaRect.top +
+      symbolLineIndex * lineHeight -
+      textarea.scrollTop +
+      verticalPadding +
+      window.scrollY;
+
     // Calculate the horizontal position
     const horizontalPadding = parseInt(computedStyle.paddingLeft);
-    const left = textareaRect.left + (symbolPositionInLine * charWidth) + horizontalPadding + window.scrollX;
-    
+    const left =
+      textareaRect.left +
+      symbolPositionInLine * charWidth +
+      horizontalPadding +
+      window.scrollX;
+
     // Set these coordinates for the popup
-    setCursorCoordinates({ 
+    setCursorCoordinates({
       top: top + lineHeight, // Position below the current line
-      left: left
+      left: left,
     });
   };
 
@@ -680,24 +698,25 @@ const NotePage = () => {
 
     const parts = [];
     let lastIndex = 0;
-    
+
     // Create combined regex to match all special types
-    const combinedRegex = /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
+    const combinedRegex =
+      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
     let match;
-  
+
     // Get route information if available
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
-    
+
     // Determine the current section/day based on date position
     let currentSection = "before";
-    if (currentRouteDay && currentRouteDay !== "All days" && currentRouteDay !== "Before trip") {
+    if (
+      currentRouteDay &&
+      currentRouteDay !== "All days" &&
+      currentRouteDay !== "Before trip"
+    ) {
       currentSection = currentRouteDay;
     }
-  
-    // Debug information
-    console.log("Current route day:", currentRouteDay);
-    console.log("Route info:", routeInfo);
-    
+
     while ((match = combinedRegex.exec(content)) !== null) {
       // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
@@ -708,44 +727,49 @@ const NotePage = () => {
           </span>
         );
       }
-  
+
       const matchedText = match[0];
-  
+
       // Handle date mentions - use this to determine current section
       if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
         parts.push(
           <span
             key={`date-${match.index}`}
-            className={`bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 font-medium px-1 py-0.5 rounded ${
-              dateValue === currentRouteDay ? "ring-2 ring-orange-400 dark:ring-orange-500" : ""
+            className={`inline-flex items-center bg-orange-100 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400 font-medium px-2 py-1 rounded mx-1 my-0.5 ${
+              dateValue === currentRouteDay
+                ? "ring-2 ring-orange-400 dark:ring-orange-500"
+                : ""
             }`}
           >
+            <span className="mr-1">📅</span> {/* Calendar emoji for visual distinction */}
             {dateValue}
           </span>
         );
-        
+
         // Update the current section for subsequent locations
         currentSection = dateValue;
       }
       // Handle location mentions
       else if (matchedText.startsWith("@location")) {
         const locationName = match[2];
-        
+
         // Find the corresponding location in the map data to get consistent naming
-        const correspondingMapLocation = locations.find(loc => 
-          loc.locationName === locationName || loc.name === locationName
+        const correspondingMapLocation = locations.find(
+          (loc) =>
+            loc.locationName === locationName || loc.name === locationName
         );
-        
+
         // Use the preferred name (map name if available, otherwise original name)
-        const displayName = correspondingMapLocation ? 
-          (correspondingMapLocation.name || correspondingMapLocation.locationName) : 
-          locationName;
-        
+        const displayName = correspondingMapLocation
+          ? correspondingMapLocation.name ||
+            correspondingMapLocation.locationName
+          : locationName;
+
         parts.push(
           <span
             key={`loc-${match.index}`}
-            className="bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-1 py-0.5 rounded cursor-pointer"
+            className="inline-flex items-center bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-2 py-1 rounded mx-1 my-0.5 cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-800/30"
             onClick={() => {
               handleLocationClick({
                 locationName: displayName,
@@ -754,33 +778,39 @@ const NotePage = () => {
               setActiveTab("map");
               setTimeout(() => {
                 if (mapViewRef.current) {
-                  mapViewRef.current.highlightLocation({ locationName: displayName });
+                  mapViewRef.current.highlightLocation({
+                    locationName: displayName,
+                  });
                 }
               }, 100);
             }}
           >
+            <span className="mr-1">📍</span> {/* Location pin emoji */}
             {displayName}
           </span>
         );
-      
+
         // Add route information for locations...
         if (routeInfo && routeInfo.legs && routeInfo.total) {
           // Use the same displayName for route matching
-          const isRelevantRoute = 
-            currentRouteDay === undefined || 
-            routeInfo.total.day === currentSection || 
+          const isRelevantRoute =
+            currentRouteDay === undefined ||
+            routeInfo.total.day === currentSection ||
             (currentRouteDay === "All days" && !routeInfo.total.day);
-      
+
           if (isRelevantRoute) {
-            const routeLeg = routeInfo.legs.find(leg => leg.from === displayName);
-            
+            const routeLeg = routeInfo.legs.find(
+              (leg) => leg.from === displayName
+            );
+
             if (routeLeg) {
               parts.push(
                 <span
                   key={`route-${match.index}`}
-                  className="bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-1 py-0.5 rounded ml-1"
+                  className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
                 >
-                  → {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
+                  <span className="mr-1">➡️</span> {/* Arrow emoji */}
+                  {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
                 </span>
               );
             }
@@ -790,19 +820,81 @@ const NotePage = () => {
       // Handle time mentions
       else if (matchedText.startsWith("#time")) {
         const timeValue = match[4];
-        parts.push(
+        const timePosition = match.index;
+
+        // Create a wrapper that holds both the time and weather data
+        const timeElement = (
           <span
             key={`time-${match.index}`}
-            className="bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-1 py-0.5 rounded"
+            className="inline-flex items-center bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
           >
+            <span className="mr-1">🕒</span> {/* Clock emoji */}
             {timeValue}
           </span>
         );
+
+        // Only add weather if it's enabled and available for this time position
+        const hasWeatherData = showWeather && weatherData[timePosition];
+
+        if (hasWeatherData) {
+          const data = weatherData[timePosition].weather;
+
+          // Create a weather component with improved error handling
+          parts.push(
+            <span
+              key={`time-container-${match.index}`}
+              className="inline-flex items-center flex-wrap gap-1 my-1"
+            >
+              {timeElement}
+              <span className="inline-flex items-center bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-2 py-1 rounded mx-1 my-0.5">
+                {data.error ? (
+                  <span className="text-red-500 text-xs flex items-center gap-1">
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      className="h-4 w-4"
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                    {data.message || "Weather unavailable"}
+                  </span>
+                ) : (
+                  <>
+                    <img
+                      src={`https://openweathermap.org/img/wn/${data.icon}.png`}
+                      alt={data.description}
+                      className="w-5 h-5 mr-1"
+                    />
+                    {data.temp !== null ? `${data.temp}°C ` : ""}
+                    <span className="capitalize text-xs">
+                      {" " + data.description}
+                    </span>
+                    {data.note && (
+                      <span
+                        className="text-xs text-blue-500 ml-1 cursor-help"
+                        title={data.note}
+                      >
+                        *
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+            </span>
+          );
+        } else {
+          parts.push(timeElement);
+        }
       }
-  
+
       lastIndex = match.index + match[0].length;
     }
-  
+
     // Add the remaining text with whitespace preserved
     if (lastIndex < content.length) {
       const textAfter = content.substring(lastIndex);
@@ -812,7 +904,7 @@ const NotePage = () => {
         </span>
       );
     }
-  
+
     return parts;
   };
 
@@ -825,10 +917,10 @@ const NotePage = () => {
     if (!showPreview && hasRoute) {
       setShowPreview(true);
     }
-  
+
     // Store the day information in a state variable
     setCurrentRouteDay(day);
-  
+
     // Force re-render of preview content
     setPreviewKey((prevKey) => prevKey + 1);
   };
@@ -895,6 +987,209 @@ const NotePage = () => {
     }, 10);
   };
 
+  // Add this function to NotePage component
+  const fetchAllWeatherData = async () => {
+    // Toggle weather display
+    const newWeatherState = !showWeather;
+    setShowWeather(newWeatherState);
+
+    // If turning off weather, just exit early
+    if (!newWeatherState) {
+      // Force re-render of preview content without weather
+      setPreviewKey((prevKey) => prevKey + 1);
+      return;
+    }
+
+    // Always set preview mode when showing weather
+    if (!showPreview) {
+      setShowPreview(true);
+    }
+
+    // Always try to fetch new weather data regardless of whether we already have data
+    setIsLoadingWeather(true);
+
+    // Get the detailed location data from the map component if available
+    const mapLocations = mapViewRef.current?.getLocations?.() || [];
+
+    // Extract all location and time mentions
+    const locationRegex = /@location\{([^}]+)\}/g;
+    const timeRegex = /#time\{([^}]+)\}/g;
+
+    const locationMatches = [...content.matchAll(locationRegex)].map(
+      (match) => {
+        const name = match[1];
+        // Try to find the enhanced location data from the map
+        const mapLocation = mapLocations.find(
+          (loc) => loc.locationName === name || loc.name === name
+        );
+
+        // Create a complete location object that includes all possible coordinate formats
+        return {
+          name,
+          position: match.index,
+          // Use the direct coordinates from map location if available
+          lat: mapLocation?.lat || mapLocation?.coordinates?.lat || null,
+          lng: mapLocation?.lng || mapLocation?.coordinates?.lng || null,
+          // Also include the address for geocoding fallback
+          address:
+            mapLocation?.address || mapLocation?.formattedAddress || null,
+          // Include the full coordinates object
+          coordinates:
+            mapLocation?.coordinates ||
+            (mapLocation?.lat && mapLocation?.lng
+              ? { lat: mapLocation.lat, lng: mapLocation.lng }
+              : null),
+        };
+      }
+    );
+
+    const timeMatches = [...content.matchAll(timeRegex)].map((match) => ({
+      value: match[1],
+      position: match.index,
+    }));
+
+    if (timeMatches.length === 0 || locationMatches.length === 0) {
+      setIsLoadingWeather(false);
+      showToastMessage(
+        "No times or locations found in content. Add @location and #time tags.",
+        "info"
+      );
+      return;
+    }
+
+    // Find time-location pairs based on proximity in the text
+    const timesToFetch = [];
+
+    timeMatches.forEach((time) => {
+      // Find the closest location (either before OR after the time)
+      let closestLocation = null;
+      let minDistance = Infinity;
+
+      locationMatches.forEach((loc) => {
+        // Consider all locations, not just those that come before
+        const distance = Math.abs(time.position - loc.position);
+        if (distance < minDistance && distance < 500) {
+          // Within reasonable distance
+          minDistance = distance;
+          closestLocation = loc;
+        }
+      });
+
+      if (closestLocation) {
+        // Get date context for better weather forecasting
+        const dateContext = getDateContextForTime(time.position);
+        const timeContext = dateContext
+          ? `${dateContext} ${time.value}`
+          : time.value;
+
+        timesToFetch.push({
+          time: time.value,
+          timeContext, // Combined date+time for more accurate forecasts
+          location: {
+            name: closestLocation.name,
+            // Pass lat/lng directly in the location object
+            lat: closestLocation.lat,
+            lng: closestLocation.lng,
+            // Also include other properties for fallbacks
+            address: closestLocation.address,
+            coordinates: closestLocation.coordinates,
+          },
+          timePosition: time.position,
+          key: `${time.position}-${closestLocation.name}`,
+        });
+      }
+    });
+
+    if (timesToFetch.length === 0) {
+      setIsLoadingWeather(false);
+      showToastMessage(
+        "No valid time-location pairs found. Place times and locations near each other.",
+        "info"
+      );
+      return;
+    }
+
+    // Fetch weather data for each time-location pair
+    const weatherPromises = timesToFetch.map(async (item) => {
+      try {
+        // Pass the full location object directly
+        const weather = await getWeatherForecast(
+          item.location,
+          item.timeContext
+        );
+
+        return {
+          ...item,
+          weather,
+        };
+      } catch (error) {
+        console.error(
+          `Error fetching weather for ${item.location.name} at ${item.time}:`,
+          error
+        );
+        return {
+          ...item,
+          weather: {
+            error: true,
+            message: error.message || "Failed to fetch weather",
+            icon: "50d",
+          },
+        };
+      }
+    });
+
+    const weatherResults = await Promise.all(weatherPromises);
+
+    // Convert to object with position-based keys for easy lookup
+    const weatherDataMap = {};
+    weatherResults.forEach((result) => {
+      weatherDataMap[result.timePosition] = result;
+    });
+
+    setWeatherData(weatherDataMap);
+    setIsLoadingWeather(false);
+
+    if (weatherResults.every((result) => result.weather.error)) {
+      showToastMessage(
+        "Could not fetch weather data. Please check your API key.",
+        "error"
+      );
+    } else {
+      showToastMessage(
+        `Weather data loaded for ${
+          weatherResults.filter((r) => !r.weather.error).length
+        } locations`,
+        "info"
+      );
+      // Force re-render of preview content
+      setPreviewKey((prevKey) => prevKey + 1);
+    }
+  };
+
+  // Add a helper function to extract date context for each time
+  const getDateContextForTime = (timePosition) => {
+    // Extract all date mentions
+    const dateRegex = /!date\{([^}]+)\}/g;
+    const dateMatches = [...content.matchAll(dateRegex)];
+
+    // Find the closest date before this time
+    let closestDate = null;
+    let minDistance = Infinity;
+
+    dateMatches.forEach((match) => {
+      const datePosition = match.index;
+      if (datePosition < timePosition) {
+        const distance = timePosition - datePosition;
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestDate = match[1]; // The date value
+        }
+      }
+    });
+
+    return closestDate;
+  };
+
   return (
     <>
       <Navbar userInfo={userInfo} />
@@ -940,14 +1235,52 @@ const NotePage = () => {
                 </div>
 
                 <div className="mt-4 flex-grow flex flex-col relative">
-                  <div className="flex justify-between items-center mb-2">
+                  <div className="flex items-center mb-2 justify-between">
                     <label className="input-label">CONTENT</label>
-                    <button
-                      onClick={() => setShowPreview(!showPreview)}
-                      className="text-xs bg-slate-100 dark:bg-slate-600 px-2 py-1 rounded text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-500"
-                    >
-                      {showPreview ? "Edit Mode" : "Preview Mode"}
-                    </button>
+
+                    <div className="flex gap-2">
+                      {/* Edit/Preview button */}
+                      <button
+                        onClick={() => setShowPreview(!showPreview)}
+                        className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                          showPreview
+                            ? "bg-blue-500 text-white" // Same blue styling as active weather button
+                            : "bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-500"
+                        }`}
+                      >
+                        {showPreview ? "Edit Mode" : "Preview Mode"}
+                      </button>
+
+                      {/* Weather forecast button */}
+                      <button
+                        onClick={fetchAllWeatherData}
+                        disabled={isLoadingWeather}
+                        className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                          showWeather
+                            ? "bg-blue-500 text-white"
+                            : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                        }`}
+                      >
+                        {isLoadingWeather ? (
+                          <>
+                            <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-1"></span>
+                            Loading...
+                          </>
+                        ) : (
+                          <>
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="h-4 w-4"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                            >
+                              <path d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" />
+                            </svg>
+                            {showWeather ? "Hide Weather" : "Show Weather"}
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="flex-grow relative">
@@ -971,44 +1304,45 @@ const NotePage = () => {
                         />
 
                         {/* Location suggestions dropdown positioned below cursor line */}
-                        {showLocationSuggestions && locationSuggestions.length > 0 && (
-                          <div
-                            className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto" // Changed to fixed
-                            style={{
-                              top: `${cursorCoordinates.top}px`,
-                              left: `${cursorCoordinates.left}px`,
-                              maxHeight: "200px",
-                              width: "280px",
-                            }}
-                          >
-                            {locationSuggestions.map((suggestion, index) => (
-                              <div
-                                key={
-                                  suggestion.place_id ||
-                                  suggestion.id ||
-                                  `suggestion-${index}`
-                                }
-                                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
-                                onClick={() =>
-                                  selectLocationSuggestion(suggestion)
-                                }
-                              >
-                                {suggestionType === "location" && (
-                                  <MdOutlineLocationOn className="mr-2 text-blue-500" />
-                                )}
-                                {suggestionType === "date" && (
-                                  <MdOutlineCalendarToday className="mr-2 text-orange-500" />
-                                )}
-                                {suggestionType === "time" && (
-                                  <MdOutlineAccessTime className="mr-2 text-green-500" />
-                                )}
-                                <span>
-                                  {suggestion.description || suggestion.id}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {showLocationSuggestions &&
+                          locationSuggestions.length > 0 && (
+                            <div
+                              className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto" // Changed to fixed
+                              style={{
+                                top: `${cursorCoordinates.top}px`,
+                                left: `${cursorCoordinates.left}px`,
+                                maxHeight: "200px",
+                                width: "280px",
+                              }}
+                            >
+                              {locationSuggestions.map((suggestion, index) => (
+                                <div
+                                  key={
+                                    suggestion.place_id ||
+                                    suggestion.id ||
+                                    `suggestion-${index}`
+                                  }
+                                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
+                                  onClick={() =>
+                                    selectLocationSuggestion(suggestion)
+                                  }
+                                >
+                                  {suggestionType === "location" && (
+                                    <MdOutlineLocationOn className="mr-2 text-blue-500" />
+                                  )}
+                                  {suggestionType === "date" && (
+                                    <MdOutlineCalendarToday className="mr-2 text-orange-500" />
+                                  )}
+                                  {suggestionType === "time" && (
+                                    <MdOutlineAccessTime className="mr-2 text-green-500" />
+                                  )}
+                                  <span>
+                                    {suggestion.description || suggestion.id}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
 
                         {/* Date picker popup */}
                         <DatePicker
@@ -1030,7 +1364,11 @@ const NotePage = () => {
                   </div>
 
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Tip: Type @ for locations, ! for dates, and # for times
+                    Tip 1: Type @ for locations, ! for dates, and # for times
+                  </div>
+                  {/* Tooltip for weather feature */}
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
+                    Tip 2: Weather works with nearby #time and @location tags
                   </div>
                 </div>
 

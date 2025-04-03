@@ -135,7 +135,31 @@ export const MapView = forwardRef(
       },
       // Add this new method to expose locations
       getLocations: () => {
-        return locations;
+        
+        // Transform the locations array to match the format expected by weatherService.js
+        const transformedLocations = locations.map(location => {
+          // Ensure we extract all possible coordinate formats
+          const coordinates = location.location ? {
+            lat: location.location.lat,
+            lng: location.location.lng
+          } : null;
+          
+          
+          return {
+            name: location.name || location.locationName,
+            locationName: location.locationName,
+            address: location.address || location.formatted_address,
+            coordinates: coordinates,
+            // Keep original lat/lng too for direct access
+            lat: coordinates ? coordinates.lat : null,
+            lng: coordinates ? coordinates.lng : null,
+            // Keep original properties for backward compatibility
+            formattedAddress: location.address || location.formatted_address,
+            location: location.location
+          };
+        });
+        
+        return transformedLocations;
       }
     }));
 
@@ -289,11 +313,6 @@ export const MapView = forwardRef(
       
       // Create day-specific copies of locations to prevent transit routing issues
       const uniqueDayLocations = createDaySpecificLocations(dayLocations, currentDay.date);
-      
-      // Debug information to help troubleshoot
-      console.log("Day:", currentDay.date);
-      console.log("Day location names:", dayLocationNames);
-      console.log("Found locations:", uniqueDayLocations.map(l => l.name || l.locationName));
       
       if (uniqueDayLocations.length < 2) {
         alert(`Could not find enough valid locations for "${currentDay.date}"`);
@@ -604,8 +623,6 @@ export const MapView = forwardRef(
     
     // Additional debug function
     useEffect(() => {
-      // console.log("Days data:", days);
-      // console.log("Current locations:", locations);
     }, [days, locations]);
 
     if (loadError)
