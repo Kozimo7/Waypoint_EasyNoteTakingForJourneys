@@ -246,6 +246,18 @@ export const MapView = forwardRef(
       }
     }, [selectedMarker]);
 
+    // Add this function to the MapView component to create unique locations for each day
+    const createDaySpecificLocations = (dayLocations, dayName) => {
+      // Create a copy of each location with a day-specific identifier
+      return dayLocations.map((location, index) => ({
+        ...location,
+        // Create a unique ID by combining the location name with the day and position
+        uniqueId: `${location.name || location.locationName}-${dayName}-${index}`,
+        // Keep track of which day this instance belongs to
+        dayName: dayName
+      }));
+    };
+
     // Update the calculateRouteForLocations function to always work with the current day's locations
     const calculateRouteForLocations = async () => {
       // Get locations for the current day
@@ -275,17 +287,20 @@ export const MapView = forwardRef(
         );
       });
       
+      // Create day-specific copies of locations to prevent transit routing issues
+      const uniqueDayLocations = createDaySpecificLocations(dayLocations, currentDay.date);
+      
       // Debug information to help troubleshoot
       console.log("Day:", currentDay.date);
       console.log("Day location names:", dayLocationNames);
-      console.log("Found locations:", dayLocations.map(l => l.name || l.locationName));
+      console.log("Found locations:", uniqueDayLocations.map(l => l.name || l.locationName));
       
-      if (dayLocations.length < 2) {
+      if (uniqueDayLocations.length < 2) {
         alert(`Could not find enough valid locations for "${currentDay.date}"`);
         return;
       }
   
-      // Rest of the function remains the same
+      // Use uniqueDayLocations instead of dayLocations for the rest of the function
       setIsCalculatingRoute(true);
       setMultipleRouteData([]);
       setRouteData(null);
@@ -301,9 +316,19 @@ export const MapView = forwardRef(
         let allRouteResults = [];
     
         // Process each pair of locations to create a leg
-        for (let i = 0; i < dayLocations.length - 1; i++) {
-          const origin = dayLocations[i].location;
-          const destination = dayLocations[i + 1].location;
+        for (let i = 0; i < uniqueDayLocations.length - 1; i++) {
+          const origin = uniqueDayLocations[i].location;
+          const destination = uniqueDayLocations[i + 1].location;
+    
+          // Add a slight offset to coordinates when using transit mode if locations are identical
+          // This helps Google Maps API distinguish between identical points
+          if (travelMode === "TRANSIT" && 
+              origin.lat === destination.lat && 
+              origin.lng === destination.lng) {
+            // Add a very small offset to the destination (0.0001 degree ≈ 10 meters)
+            destination.lat += 0.0001;
+            destination.lng += 0.0001;
+          }
     
           const legResult = await directionsService.route({
             origin,
@@ -322,8 +347,8 @@ export const MapView = forwardRef(
             totalDuration += leg.duration.value;
     
             allRouteLegs.push({
-              from: dayLocations[i].name || dayLocations[i].locationName,
-              to: dayLocations[i + 1].name || dayLocations[i + 1].locationName,
+              from: uniqueDayLocations[i].name || uniqueDayLocations[i].locationName,
+              to: uniqueDayLocations[i + 1].name || uniqueDayLocations[i + 1].locationName,
               distance: leg.distance.text,
               duration: leg.duration.text,
             });
@@ -331,8 +356,8 @@ export const MapView = forwardRef(
             allRouteResults.push({
               directions: legResult,
               index: i,
-              fromLocation: dayLocations[i],
-              toLocation: dayLocations[i + 1],
+              fromLocation: uniqueDayLocations[i],
+              toLocation: uniqueDayLocations[i + 1],
             });
           } else {
             throw new Error(`Could not calculate ${travelMode.toLowerCase()} route for leg ${i + 1}`);
@@ -345,8 +370,8 @@ export const MapView = forwardRef(
     
         // Create a more detailed route info object
         const routeInfoData = {
-          legs: dayLocations.map((loc, index) => {
-            if (index >= dayLocations.length - 1) return null; // Skip last location as it's not a "from" point
+          legs: uniqueDayLocations.map((loc, index) => {
+            if (index >= uniqueDayLocations.length - 1) return null; // Skip last location
             
             // Find the corresponding route leg
             const routeLeg = allRouteLegs[index];
@@ -354,7 +379,7 @@ export const MapView = forwardRef(
             
             return {
               from: loc.name || loc.locationName,
-              to: dayLocations[index + 1].name || dayLocations[index + 1].locationName,
+              to: uniqueDayLocations[index + 1].name || uniqueDayLocations[index + 1].locationName,
               distance: routeLeg.distance,
               duration: routeLeg.duration
             };
@@ -365,7 +390,7 @@ export const MapView = forwardRef(
             mode: travelMode,
             day: currentDay.date,
             // Add a list of all locations involved for easier matching
-            locations: dayLocations.map(loc => loc.name || loc.locationName)
+            locations: uniqueDayLocations.map(loc => loc.name || loc.locationName)
           },
         };
     

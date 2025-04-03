@@ -63,7 +63,13 @@ const NotePage = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [currentRouteDay, setCurrentRouteDay] = useState(null);
-  const [detailedRouteInfo, setDetailedRouteInfo] = useState(null);
+
+  // Initial values for change detection
+  const [initialTitle, setInitialTitle] = useState("");
+  const [initialContent, setInitialContent] = useState("");
+  const [initialTags, setInitialTags] = useState([]);
+  const [initialIsPinned, setInitialIsPinned] = useState(false);
+  const [initialColorIndex, setInitialColorIndex] = useState(0);
 
   useEffect(() => {
     getUserInfo();
@@ -167,6 +173,15 @@ const NotePage = () => {
           setColorIndex(
             typeof note.colorIndex === "number" ? note.colorIndex : 0
           );
+
+          // Store initial values for change detection
+          setInitialTitle(note.title);
+          setInitialContent(note.content);
+          setInitialTags(note.tags || []);
+          setInitialIsPinned(note.isPinned || false);
+          setInitialColorIndex(
+            typeof note.colorIndex === "number" ? note.colorIndex : 0
+          );
         } else {
           navigate("/dashboard");
         }
@@ -212,6 +227,38 @@ const NotePage = () => {
     if (!content) {
       setError("Please enter the content");
       return;
+    }
+
+    // In edit mode, check if anything actually changed before saving
+    if (isEditMode) {
+      const originalNote = {
+        title: initialTitle, // You would need to store the initial values when loading the note
+        content: initialContent,
+        tags: initialTags,
+        isPinned: initialIsPinned,
+        colorIndex: initialColorIndex
+      };
+      
+      const currentNote = {
+        title,
+        content,
+        tags,
+        isPinned,
+        colorIndex
+      };
+      
+      // Compare if note data is identical
+      const hasNoChanges = 
+        originalNote.title === currentNote.title &&
+        originalNote.content === currentNote.content &&
+        JSON.stringify(originalNote.tags) === JSON.stringify(currentNote.tags) &&
+        originalNote.isPinned === currentNote.isPinned &&
+        originalNote.colorIndex === currentNote.colorIndex;
+      
+      if (hasNoChanges) {
+        showToastMessage("No changes to save", "info");
+        return;
+      }
     }
 
     setError("");
@@ -773,7 +820,7 @@ const NotePage = () => {
   const mapViewRef = useRef(null);
 
   // Handle route changes from MapView component
-  const handleRouteChange = (hasRoute, day, routeDetails) => {
+  const handleRouteChange = (hasRoute, day) => {
     // If a route was created, show preview mode
     if (!showPreview && hasRoute) {
       setShowPreview(true);
@@ -781,11 +828,6 @@ const NotePage = () => {
   
     // Store the day information in a state variable
     setCurrentRouteDay(day);
-    
-    // Store the detailed route information if provided
-    if (routeDetails) {
-      setDetailedRouteInfo(routeDetails);
-    }
   
     // Force re-render of preview content
     setPreviewKey((prevKey) => prevKey + 1);

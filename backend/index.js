@@ -190,6 +190,12 @@ app.put("/edit-note/:noteId", authentificateToken, async (req, res) => {
       return res.status(400).json({ error: true, message: "Note not found" });
     }
 
+    // Check if there are actual content changes
+        const contentChanged = 
+      (title !== undefined && title !== note.title) || 
+      (content !== undefined && content !== note.content) ||
+      (tags !== undefined && JSON.stringify(tags) !== JSON.stringify(note.tags));
+
     // Only update fields that are provided
     if (title !== undefined) note.title = title;
     if (content !== undefined) note.content = content;
@@ -197,8 +203,10 @@ app.put("/edit-note/:noteId", authentificateToken, async (req, res) => {
     if (isPinned !== undefined) note.isPinned = isPinned;
     if (colorIndex !== undefined) note.colorIndex = colorIndex;
 
-    // Explicitly set updatedOn to now
-    note.updatedOn = new Date();
+    // Only update the timestamp if actual content changed (not just pin status)
+    if (contentChanged) {
+      note.updatedOn = new Date();
+    }
     
     await note.save();
 
@@ -273,14 +281,14 @@ app.put("/update-note-pinned/:noteId", authentificateToken, async (req, res) => 
     }
 
     note.isPinned = isPinned;
-    note.updatedOn = new Date();
+    // note.updatedOn = new Date();
 
     await note.save();
 
     return res.json({
       error: false,
       note,
-      message: "Note edited successfully",
+      message: "Note pinned status updated successfully", 
     });
   } catch (error) {
     console.error("Update pin error:", error);

@@ -45,8 +45,7 @@ const noteSchema = new Schema({
 noteSchema.pre('save', function(next) {
   // Only update updatedOn if specific document fields are modified
   if (this.isModified('title') || this.isModified('content') || 
-      this.isModified('tags') || this.isModified('isPinned') || 
-      this.isModified('colorIndex')) {
+      this.isModified('tags')) {
     this.updatedOn = Date.now();
   }
   next();
