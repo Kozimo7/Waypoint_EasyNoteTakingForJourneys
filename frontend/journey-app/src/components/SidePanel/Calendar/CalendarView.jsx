@@ -23,9 +23,126 @@ const MONTHS = [
   "December",
 ];
 
-const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
+const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWeatherForTimeLocation }) => {
+  const [weatherData, setWeatherData] = useState({});
+  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   
   const modalRef = useRef(null);
+
+  // Fetch weather data when the modal opens
+  useEffect(() => {
+    if (isOpen && dateInfo && dateInfo.times && dateInfo.times.length > 0 && 
+        dateInfo.locations && dateInfo.locations.length > 0) {
+      
+      // Try to use existing data first before fetching new data
+      fetchModalWeatherData();
+    }
+  }, [isOpen, dateInfo, notePageWeatherData]);
+
+  // Function to fetch or reuse weather data
+  const fetchModalWeatherData = async () => {
+    setIsLoadingWeather(true);
+    
+    const times = dateInfo.times || [];
+    const locations = dateInfo.locations || [];
+    
+    if (times.length === 0 || locations.length === 0) {
+      setIsLoadingWeather(false);
+      return;
+    }
+    
+    // Create pairs of time and location
+    const timeLocationPairs = [];
+    
+    times.forEach((time) => {
+      // First, try to find if we already have weather data for any time-location pair in NotePage
+      let weatherFound = false;
+      
+      if (notePageWeatherData) {
+        // Check if any existing weather data matches this time
+        Object.entries(notePageWeatherData).forEach(([position, data]) => {
+          if (data.time === time && locations.includes(data.location?.name)) {
+            // We found matching weather data in the NotePage
+            timeLocationPairs.push({
+              time,
+              location: data.location?.name,
+              weatherData: data.weather
+            });
+            weatherFound = true;
+          }
+        });
+      }
+      
+      // If no existing weather data was found, create a pair for later fetching
+      if (!weatherFound) {
+        // Find the closest location using the same proximity heuristic
+        let closestLocation = null;
+        let minDistance = Infinity;
+        
+        const timeIndex = times.indexOf(time);
+        
+        locations.forEach((location, locIndex) => {
+          const distance = Math.abs(timeIndex - locIndex);
+          
+          if (distance < minDistance) {
+            minDistance = distance;
+            closestLocation = location;
+          }
+        });
+        
+        if (closestLocation) {
+          timeLocationPairs.push({
+            time,
+            location: closestLocation,
+            needsFetch: true,
+            timeContext: `${dateInfo.dateString} ${time}`
+          });
+        }
+      }
+    });
+    
+    // Filter out pairs that need fetching
+    const pairsToFetch = timeLocationPairs.filter(pair => pair.needsFetch);
+    
+    // Create a result object from pairs with pre-existing data
+    const weatherResults = {};
+    timeLocationPairs.filter(pair => !pair.needsFetch).forEach(pair => {
+      weatherResults[pair.time] = {
+        weather: pair.weatherData,
+        location: pair.location
+      };
+    });
+    
+    // Fetch weather for the remaining pairs
+    if (pairsToFetch.length > 0 && fetchWeatherForTimeLocation) {
+      await Promise.all(pairsToFetch.map(async (pair) => {
+        try {
+          const weather = await fetchWeatherForTimeLocation(
+            { name: pair.location },
+            pair.timeContext
+          );
+          
+          weatherResults[pair.time] = {
+            weather,
+            location: pair.location
+          };
+        } catch (error) {
+          console.error(`Error fetching weather for ${pair.location} at ${pair.time}:`, error);
+          weatherResults[pair.time] = {
+            weather: {
+              error: true,
+              message: error.message || "Failed to fetch weather",
+              icon: "50d",
+            },
+            location: pair.location
+          };
+        }
+      }));
+    }
+    
+    setWeatherData(weatherResults);
+    setIsLoadingWeather(false);
+  };
 
   // Handle outside click
   const handleOutsideClick = (e) => {
@@ -107,21 +224,104 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
               <h3 className="text-sm font-semibold text-red-600 dark:text-red-400 mb-2 flex items-center">
                 <MdAccessTime className="mr-1" /> Times
               </h3>
-              <ul className="space-y-1 pl-6">
+              <ul className="space-y-3 pl-2">
                 {dateInfo.times.map((time, idx) => (
                   <li
                     key={idx}
-                    className="text-sm text-slate-600 dark:text-slate-400 flex items-center"
+                    className="text-sm"
                   >
-                    <span className="h-2 w-2 rounded-full bg-red-500 mr-2"></span>
-                    {time}
+                    <div className="flex items-center">
+                      <span className="h-2 w-2 rounded-full bg-red-500 mr-2"></span>
+                      <span className="text-slate-600 dark:text-slate-400">{time}</span>
+                    </div>
+                    
+                    {/* Weather data for this time */}
+                    {weatherData[time] && (
+                      <div className="ml-4 mt-1">
+                        <span className="inline-flex items-center bg-zinc-200 text-zinc-700 dark:bg-zinc-900/20 dark:text-zinc-400 font-medium px-2 py-1 rounded my-0.5 text-xs">
+                          {weatherData[time].weather.error ? (
+                            <span className="text-red-500 text-xs flex items-center gap-1">
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-4 w-4"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
+                              {weatherData[time].weather.message || "Weather unavailable"}
+                            </span>
+                          ) : (
+                            <>
+                              <img
+                                src={`https://openweathermap.org/img/wn/${weatherData[time].weather.icon}.png`}
+                                alt={weatherData[time].weather.description}
+                                className="w-5 h-5 mr-1"
+                              />
+                              {weatherData[time].weather.temp !== null ? `${weatherData[time].weather.temp}°C ` : ""}
+                              <span className="capitalize text-xs">
+                                {"-" + weatherData[time].weather.description}
+                              </span>
+                              <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
+                                <svg 
+                                  xmlns="http://www.w3.org/2000/svg" 
+                                  className="h-3 w-3 mr-0.5"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                >
+                                  <path 
+                                    d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z"
+                                  />
+                                </svg>
+                                {weatherData[time].weather.precipitation !== undefined && weatherData[time].weather.precipitation !== null ? 
+                                  `${weatherData[time].weather.precipitation}%` : 
+                                  "0%"
+                                }
+                              </span>
+                              {weatherData[time].weather.note && (
+                                <span
+                                  className="text-xs text-zinc-500 ml-1 cursor-help"
+                                  title={weatherData[time].weather.note}
+                                >
+                                  <svg 
+                                    xmlns="http://www.w3.org/2000/svg" 
+                                    className="h-3 w-3"
+                                    fill="none" 
+                                    viewBox="0 0 24 24" 
+                                    stroke="currentColor"
+                                  >
+                                    <path 
+                                      strokeLinecap="round" 
+                                      strokeLinejoin="round" 
+                                      strokeWidth={2} 
+                                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                                    />
+                                  </svg>
+                                </span>
+                              )}
+                            </>
+                          )}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 ml-2">
+                          {weatherData[time].location}
+                        </span>
+                      </div>
+                    )}
+                    {isLoadingWeather && !weatherData[time] && (
+                      <div className="ml-4 mt-1 flex items-center text-xs text-slate-500 dark:text-slate-400">
+                        <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-2"></span>
+                        Loading weather...
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
             </div>
           )}
-
-          {/* Update the locations section with blue color */}
 
           {dateInfo.locations && dateInfo.locations.length > 0 && (
             <div>
@@ -204,7 +404,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo }) => {
   );
 };
 
-const CalendarView = ({ content }) => {
+const CalendarView = ({ content, weatherData: notePageWeatherData, fetchWeatherForTimeLocation }) => {
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [dateEntries, setDateEntries] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -576,6 +776,8 @@ const CalendarView = ({ content }) => {
             contexts: [],
           }
         }
+        notePageWeatherData={notePageWeatherData}
+        fetchWeatherForTimeLocation={fetchWeatherForTimeLocation}
       />
     </>
   );

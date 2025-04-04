@@ -1278,6 +1278,20 @@ const NotePage = () => {
     return closestDate;
   };
 
+  // In the NotePage component, create a utility function for fetching weather
+  const fetchWeatherForTimeLocation = async (location, timeContext) => {
+    try {
+      return await getWeatherForecast(location, timeContext);
+    } catch (error) {
+      console.error(`Error fetching weather for ${location?.name || location} at ${timeContext}:`, error);
+      return {
+        error: true,
+        message: error.message || "Failed to fetch weather",
+        icon: "50d",
+      };
+    }
+  };
+
   return (
     <>
       <Navbar userInfo={userInfo} />
@@ -1382,7 +1396,7 @@ const NotePage = () => {
                       <div
                         key={previewKey}
                         className="w-full h-full text-sm text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-700 p-4 rounded overflow-y-auto"
-                        style={{ minHeight: "250px" }}
+                        style={{ minHeight: "250px", maxHeight: "650px" }}
                       >
                         {renderHighlightedContent()}
                       </div>
@@ -1394,7 +1408,7 @@ const NotePage = () => {
                           placeholder="Write your note content here... Use @ for locations, ! for dates, and # for times"
                           value={content}
                           onChange={handleContentChange}
-                          style={{ minHeight: "250px", resize: "none" }}
+                          style={{ minHeight: "250px", maxHeight: "650px", resize: "none" }}
                         />
 
                         {/* Location suggestions dropdown positioned below cursor line */}
@@ -1475,7 +1489,7 @@ const NotePage = () => {
                   {/* Updated save button - smaller with icon */}
                   <div className="flex items-end justify-end">
                     <button
-                      className="flex items-center gap-1 px-4 py-2 bg-primary text-white text-sm rounded hover:bg-blue-600 disabled:opacity-70"
+                      className="flex items-center gap-1 px-4 p-2 bg-primary text-white text-sm rounded hover:bg-blue-600 disabled:opacity-70"
                       onClick={saveNote}
                       disabled={isLoading}
                     >
@@ -1553,7 +1567,11 @@ const NotePage = () => {
               )}
               {activeTab === "calendar" && (
                 <div className="h-[calc(100vh-180px)]">
-                  <CalendarView content={content} />
+                  <CalendarView 
+                    content={content} 
+                    weatherData={weatherData} 
+                    fetchWeatherForTimeLocation={fetchWeatherForTimeLocation} 
+                  />
                 </div>
               )}
               {activeTab === "chat" && (

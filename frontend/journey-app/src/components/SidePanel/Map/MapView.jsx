@@ -92,6 +92,41 @@ const getRouteColor = (index) => {
   return colors[index % colors.length];
 };
 
+const getDayMarkerColor = (dayName, index = 0) => {
+  // Array of distinct colors for different days
+  const colors = [
+    "#EC4899", // Pink (default)
+    "#3B82F6", // Blue 
+    "#F59E0B", // Amber
+    "#10B981", // Emerald
+    "#EF4444", // Red
+    "#8B5CF6", // Violet
+    "#F97316", // Orange
+    "#06B6D4", // Cyan
+    "#D946EF", // Fuchsia
+    "#84CC16", // Lime
+    "#6366F1", // Indigo
+    "#14B8A6", // Teal
+    "#A855F7", // Purple
+    "#F43F5E", // Rose
+    "#64748B", // Slate
+    "#0EA5E9", // Sky
+    "#22D3EE", // Cyan (lighter)
+    "#FCD34D", // Yellow
+    "#FBBF24", // Amber (lighter)
+    "#FB7185", // Rose (lighter)
+    "#C084FC", // Purple (lighter)
+    "#2DD4BF", // Teal (lighter)
+  ];
+  
+  // For special day names, use specific colors
+  if (dayName === "All days") return "#3B82F6"; // Default blue
+  if (dayName === "Before trip") return "#64748B"; // Slate gray
+  
+  // If we have an index (e.g., from days array), use that
+  return colors[(index + 1) % colors.length];
+};
+
 export const MapView = forwardRef(
   ({ content, onLocationClick, onRouteChange }, ref) => {
     const [locations, setLocations] = useState([]);
@@ -947,34 +982,70 @@ export const MapView = forwardRef(
             {/* Show either all markers or only current day markers based on the toggle */}
             {showAllLocations
               ? // Show all locations when toggle is on
-                locations.map((location, idx) => (
-                  <Marker
-                    key={`${location.placeId || location.locationName}-${idx}`}
-                    position={location.location}
-                    title={location.name || location.locationName}
-                    onClick={() => handleMarkerClick(location)}
-                    onLoad={(marker) => {
-                      if (location.placeId) {
-                        markersRef.current[location.placeId] = marker;
-                      }
-                    }}
-                    animation={window.google.maps.Animation.DROP}
-                    label={{
-                      text: `${idx + 1}`,
-                      color: "#00008B",
-                      fontWeight: "bold",
-                    }}
-                    icon={{
-                      path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                      fillColor: "#3B82F6",
-                      fillOpacity: 1,
-                      strokeWeight: 2,
-                      strokeColor: "#00008B",
-                      scale: 1.5,
-                      anchor: new window.google.maps.Point(12, 24),
-                    }}
-                  />
-                ))
+                locations.map((location, idx) => {
+                  // Find which day this location belongs to
+                  let dayIndex = -1;
+                  let dayName = "All days";
+                  
+                  for (let i = 0; i < days.length; i++) {
+                    const day = days[i];
+                    const locName = location.name || "";
+                    const locInputName = location.locationName || "";
+                    
+                    if (day.locations && day.locations.some(dayLoc => 
+                      dayLoc === locName || dayLoc === locInputName
+                    )) {
+                      dayIndex = i;
+                      dayName = day.date;
+                      break;
+                    }
+                  }
+                  
+                  // If location appears before any date tag
+                  if (dayIndex === -1 && days.length > 0 && days[0].date === "Before trip") {
+                    const beforeTripLocations = days[0].locations || [];
+                    const locName = location.name || "";
+                    const locInputName = location.locationName || "";
+                    
+                    if (beforeTripLocations.some(dayLoc => 
+                      dayLoc === locName || dayLoc === locInputName
+                    )) {
+                      dayName = "Before trip";
+                    }
+                  }
+                  
+                  // Get color based on day
+                  const markerColor = getDayMarkerColor(dayName, dayIndex);
+                  
+                  return (
+                    <Marker
+                      key={`${location.placeId || location.locationName}-${idx}`}
+                      position={location.location}
+                      title={location.name || location.locationName}
+                      onClick={() => handleMarkerClick(location)}
+                      onLoad={(marker) => {
+                        if (location.placeId) {
+                          markersRef.current[location.placeId] = marker;
+                        }
+                      }}
+                      animation={window.google.maps.Animation.DROP}
+                      label={{
+                        text: `${idx + 1}`,
+                        color: "#000000", // Black text for better contrast on colored markers
+                        fontWeight: "bold",
+                      }}
+                      icon={{
+                        path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                        fillColor: markerColor,
+                        fillOpacity: 1,
+                        strokeWeight: 2,
+                        strokeColor: "#000000", // Black border for better contrast
+                        scale: 1.5,
+                        anchor: new window.google.maps.Point(12, 24),
+                      }}
+                    />
+                  );
+                })
               : days.length > 0 && days[currentDayIndex]
               ? // Default behavior - only show markers for current day
                 locations
@@ -991,38 +1062,44 @@ export const MapView = forwardRef(
                         dayName === locName || dayName === locInputName
                     );
                   })
-                  .map((location, idx) => (
-                    <Marker
-                      key={`${
-                        location.placeId || location.locationName
-                      }-${idx}`}
-                      position={location.location}
-                      title={location.name || location.locationName}
-                      onClick={() => handleMarkerClick(location)}
-                      onLoad={(marker) => {
-                        if (location.placeId) {
-                          markersRef.current[location.placeId] = marker;
-                        }
-                      }}
-                      animation={window.google.maps.Animation.DROP}
-                      label={{
-                        text: `${idx + 1}`,
-                        color: "#00008B",
-                        fontWeight: "bold",
-                      }}
-                      icon={{
-                        path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                        fillColor: "#3B82F6",
-                        fillOpacity: 1,
-                        strokeWeight: 2,
-                        strokeColor: "#00008B",
-                        scale: 1.5,
-                        anchor: new window.google.maps.Point(12, 24),
-                      }}
-                    />
-                  ))
+                  .map((location, idx) => {
+                    // Get color based on current day
+                    const dayName = days[currentDayIndex].date;
+                    const markerColor = getDayMarkerColor(dayName, currentDayIndex);
+                    
+                    return (
+                      <Marker
+                        key={`${
+                          location.placeId || location.locationName
+                        }-${idx}`}
+                        position={location.location}
+                        title={location.name || location.locationName}
+                        onClick={() => handleMarkerClick(location)}
+                        onLoad={(marker) => {
+                          if (location.placeId) {
+                            markersRef.current[location.placeId] = marker;
+                          }
+                        }}
+                        animation={window.google.maps.Animation.DROP}
+                        label={{
+                          text: `${idx + 1}`,
+                          color: "#000000", // Black text
+                          fontWeight: "bold",
+                        }}
+                        icon={{
+                          path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                          fillColor: markerColor,
+                          fillOpacity: 1,
+                          strokeWeight: 2,
+                          strokeColor: "#000000", // Black border
+                          scale: 1.5,
+                          anchor: new window.google.maps.Point(12, 24),
+                        }}
+                      />
+                    );
+                  })
               : locations.map((location, idx) => (
-                  // Original marker rendering
+                  // Original marker rendering for when no days are defined - keep blue
                   <Marker
                     key={`${location.placeId || location.locationName}-${idx}`}
                     position={location.location}
@@ -1036,15 +1113,15 @@ export const MapView = forwardRef(
                     animation={window.google.maps.Animation.DROP}
                     label={{
                       text: `${idx + 1}`,
-                      color: "#00008B",
+                      color: "#FFFFFF",
                       fontWeight: "bold",
                     }}
                     icon={{
                       path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                      fillColor: "#3B82F6",
+                      fillColor: "#3B82F6", // Default blue
                       fillOpacity: 1,
                       strokeWeight: 2,
-                      strokeColor: "#00008B",
+                      strokeColor: "#FFFFFF",
                       scale: 1.5,
                       anchor: new window.google.maps.Point(12, 24),
                     }}

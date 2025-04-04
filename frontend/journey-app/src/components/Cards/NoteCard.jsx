@@ -111,6 +111,20 @@ const NoteCard = ({
     };
   }, [showColorPalette]);
 
+  // Process content to remove special tag syntax for cleaner preview
+  const getCleanContent = (text) => {
+    if (!text) return '';
+    
+    // Remove location, date, and time tags with a simpler representation
+    let cleaned = text
+      .replace(/@location\{([^}]+)\}/g, '📍 $1') 
+      .replace(/!date\{([^}]+)\}/g, '📅 $1')
+      .replace(/#time\{([^}]+)\}/g, '🕒 $1');
+    
+    // Truncate if needed - increased character limit since we're using more space
+    return cleaned.length > 160 ? cleaned.slice(0, 160) + '...' : cleaned;
+  };
+
   return (
     <div
       className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[220px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
@@ -137,27 +151,39 @@ const NoteCard = ({
       </div>
 
       {/* Card Content - Make this flex-grow to take available space */}
-      <p className="text-sm text-slate-600 dark:text-slate-300 mt-3 flex-grow line-clamp-2 overflow-hidden">
-        {content ? (content.length > 120 ? content.slice(0, 120) + '...' : content) : ''}
+      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow line-clamp-3 overflow-hidden">
+        {getCleanContent(content)}
       </p>
 
-      {/* Card Footer - Add max-height to prevent tag overflow from expanding card */}
-      <div className="flex items-center justify-between mt-3">
-        <div className="flex flex-wrap gap-1 overflow-hidden max-h-[32px]">
-          {tags.map((tag, index) => (
-            <span
-              key={index}
-              onClick={(e) => {
-                e.stopPropagation();
-                onTagClick && onTagClick(tag);
-              }}
-              data-ignore-card-click="true"
-              className="text-xs bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center truncate max-w-[100px]"
-            >
-              <MdTag className="mr-1 flex-shrink-0" />
-              <span className="truncate">{tag}</span>
-            </span>
-          ))}
+      {/* Card Footer */}
+      <div className="flex items-center justify-between mt-auto pt-2">
+        <div className="flex flex-wrap gap-1 overflow-hidden" style={{maxWidth: "calc(100% - 80px)"}}>
+          {/* Display tags with "show more" indicator when needed */}
+          {tags && tags.length > 0 && (
+            <>
+              {tags.slice(0, 2).map((tag, index) => (
+                <span 
+                  key={index}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onTagClick(tag);
+                  }}
+                  className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer truncate max-w-[100px]"
+                  title={tag}
+                >
+                  #{tag.length > 15 ? tag.substring(0, 15) + '...' : tag}
+                </span>
+              ))}
+              {tags.length > 2 && (
+                <span 
+                  className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded cursor-pointer"
+                  title={tags.slice(2).join(', ')}
+                >
+                  +{tags.length - 2}
+                </span>
+              )}
+            </>
+          )}
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
