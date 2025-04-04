@@ -932,6 +932,23 @@ const NotePage = () => {
                     <span className="capitalize text-xs">
                       {"-" + data.description}
                     </span>
+                    {/* Always display precipitation indicator, even if null (show as 0%) */}
+                    <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
+                      <svg 
+                        xmlns="http://www.w3.org/2000/svg" 
+                        className="h-3 w-3 mr-0.5"
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path 
+                          d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z"
+                        />
+                      </svg>
+                      {data.precipitation !== undefined && data.precipitation !== null ? 
+                        `${data.precipitation}%` : 
+                        "0%"
+                      }
+                    </span>
                     {data.note && (
                       <span
                         className="text-xs text-zinc-500 ml-1 cursor-help"
@@ -1312,7 +1329,13 @@ const NotePage = () => {
                     <div className="flex gap-2">
                       {/* Edit/Preview button */}
                       <button
-                        onClick={() => setShowPreview(!showPreview)}
+                        onClick={() => {
+                          setShowPreview(!showPreview);
+                          // If turning off preview mode, also turn off weather
+                          if (showPreview === true && showWeather === true) {
+                            setShowWeather(false);
+                          }
+                        }}
                         className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
                           showPreview
                             ? "bg-blue-500 text-white" // Same blue styling as active weather button

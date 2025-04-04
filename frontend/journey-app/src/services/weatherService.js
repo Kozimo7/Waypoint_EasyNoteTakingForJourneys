@@ -404,7 +404,7 @@ function parseTime(timeString) {
 // Format weather data consistently regardless of API source
 function formatWeatherData(data) {
   try {
-    return {
+    const formattedData = {
       type: "forecast",
       temp: Math.round(data.main.temp),
       feels_like: Math.round(data.main.feels_like),
@@ -412,8 +412,10 @@ function formatWeatherData(data) {
       description: data.weather[0].description,
       icon: data.weather[0].icon,
       wind: Math.round(data.wind?.speed || 0),
+      precipitation: data.pop !== undefined ? Math.round(data.pop * 100) : null, // Probability of precipitation (0-100%)
       date: new Date(data.dt * 1000),
     };
+    return formattedData;
   } catch (error) {
     console.error("Error formatting weather data:", error);
     return {

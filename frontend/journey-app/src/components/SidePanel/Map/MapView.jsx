@@ -12,6 +12,7 @@ import {
   Marker,
   InfoWindow,
   DirectionsRenderer,
+  Polyline,
 } from "@react-google-maps/api";
 import { MdDirections } from "react-icons/md";
 
@@ -106,6 +107,11 @@ export const MapView = forwardRef(
     const [multipleRouteData, setMultipleRouteData] = useState([]);
     const [days, setDays] = useState([]);
     const [currentDayIndex, setCurrentDayIndex] = useState(0);
+    const [routeRenderKey, setRouteRenderKey] = useState(0);
+    const [routePaths, setRoutePaths] = useState([]);
+    const [showPolylines, setShowPolylines] = useState(false);
+    const [stableRouteData, setStableRouteData] = useState(null);
+    const [stableMultipleRouteData, setStableMultipleRouteData] = useState([]);
 
     // Expose methods to parent components
     useImperativeHandle(ref, () => ({
@@ -291,6 +297,13 @@ export const MapView = forwardRef(
         return;
       }
       
+      // Clear any existing routes first
+      setShowPolylines(false);
+      setRoutePaths([]);
+      setRouteData(null);
+      setMultipleRouteData([]);
+      setRouteInfo(null);
+      
       // Get locations from the current day
       const dayLocationNames = currentDay.locations || [];
       
@@ -419,7 +432,63 @@ export const MapView = forwardRef(
     
         // Fit map to show all locations
         if (mapRef.current) {
-          mapRef.current.fitBounds(allBounds);
+          
+          // If we have valid route bounds
+          if (allBounds && !allBounds.isEmpty()) {
+            // Create a temporary marker for each location to ensure we include all points
+            uniqueDayLocations.forEach(location => {
+              if (location.location) {
+                allBounds.extend(location.location);
+              }
+            });
+            
+            // Calculate appropriate padding based on map size
+            const mapDiv = mapRef.current.getDiv();
+            const mapWidth = mapDiv.offsetWidth;
+            const mapHeight = mapDiv.offsetHeight;
+            
+            // Use relative padding - smaller maps need more padding percentage
+            const paddingPercent = Math.min(20, Math.max(10, 15 - Math.min(mapWidth, mapHeight) / 100));
+            
+            // Convert percent to pixels (padding on all sides)
+            const padding = {
+              top: (mapHeight * paddingPercent) / 100,
+              right: (mapWidth * paddingPercent) / 100,
+              bottom: (mapHeight * paddingPercent) / 100,
+              left: (mapWidth * paddingPercent) / 100
+            };
+            
+            // First fit to bounds with padding
+            mapRef.current.fitBounds(allBounds, padding);
+            
+            // After bounds are fitted, give the map a moment to update, then fine-tune the zoom
+            setTimeout(() => {
+              if (mapRef.current) {
+                const currentZoom = mapRef.current.getZoom();
+                const numLocations = uniqueDayLocations.length;
+                
+                // Logic to determine optimal zoom based on number of locations and distance
+                if (numLocations <= 2) {
+                  // For just 2 locations, we can zoom in a bit more
+                  const newZoom = Math.min(currentZoom + 0.5, 15);
+                  mapRef.current.setZoom(newZoom);
+                } else if (numLocations <= 4) {
+                  // Keep current zoom for small sets
+                  // No change needed
+                } else if (numLocations > 10) {
+                  // For many locations, zoom out slightly to ensure all are visible
+                  mapRef.current.setZoom(currentZoom - 0.5);
+                }
+              }
+            }, 300);
+            
+          } else {
+            fitMapBounds(uniqueDayLocations, 15);
+          }
+          
+          // Set a flag to indicate that a route has been calculated
+          // This will help with re-centering if needed
+          mapRef.current.routeDisplayed = true;
         }
     
         // Notify parent with more detailed information
@@ -439,6 +508,8 @@ export const MapView = forwardRef(
       } finally {
         setIsCalculatingRoute(false);
       }
+      // After success, explicitly increment the routeRenderKey once
+      setRouteRenderKey(prev => prev + 1);
     };
 
     // Helper function to format duration in seconds to hours and minutes
@@ -453,29 +524,62 @@ export const MapView = forwardRef(
     };
 
     // Fit map to show all markers
-    const fitMapBounds = useCallback((locationsToFit) => {
-      if (!mapRef.current) return;
-
+    const fitMapBounds = useCallback((locationsToFit, paddingPercent = 20) => {
+      if (!mapRef.current || !locationsToFit?.length) return;
+    
       const bounds = new window.google.maps.LatLngBounds();
+      let validLocationCount = 0;
+      
+      // Add all valid locations to bounds
       locationsToFit.forEach((location) => {
-        if (location.location) {
+        if (location.location && location.location.lat && location.location.lng) {
           bounds.extend(location.location);
+          validLocationCount++;
         }
       });
-
-      mapRef.current.fitBounds(bounds);
-
-      // Don't zoom in too far on small areas
-      const listener = window.google.maps.event.addListener(
-        mapRef.current,
-        "idle",
-        () => {
-          if (mapRef.current.getZoom() > 15) {
+    
+      // Only fit bounds if we have valid locations
+      if (validLocationCount > 0) {
+        
+        // Calculate padding as percentage of map width/height
+        const mapDiv = mapRef.current.getDiv();
+        const mapWidth = mapDiv.offsetWidth;
+        const mapHeight = mapDiv.offsetHeight;
+        const padding = {
+          top: (mapHeight * paddingPercent) / 100,
+          right: (mapWidth * paddingPercent) / 100,
+          bottom: (mapHeight * paddingPercent) / 100,
+          left: (mapWidth * paddingPercent) / 100,
+        };
+        
+        // Fit bounds with padding
+        mapRef.current.fitBounds(bounds, padding);
+        
+        // Add a listener to adjust zoom level once bounds are set
+        const listener = window.google.maps.event.addListener(mapRef.current, "idle", () => {
+          const zoom = mapRef.current.getZoom();
+          
+          // Adjust zoom level based on number of locations and map size
+          if (validLocationCount === 1) {
+            // For a single location, zoom in closer
             mapRef.current.setZoom(15);
+          } else if (validLocationCount === 2) {
+            // For two locations, don't zoom out too far
+            if (zoom < 9) mapRef.current.setZoom(9);
+            if (zoom > 14) mapRef.current.setZoom(14);
+          } else if (validLocationCount <= 5) {
+            // For a few locations, ensure reasonable zoom
+            if (zoom < 8) mapRef.current.setZoom(8);
+            if (zoom > 13) mapRef.current.setZoom(13);
+          } else {
+            // For many locations, ensure everything fits
+            if (zoom > 12) mapRef.current.setZoom(12);
           }
+          
+          // Remove this listener after first run to avoid infinite loops
           window.google.maps.event.removeListener(listener);
-        }
-      );
+        });
+      }
     }, []);
 
     const onMapLoad = useCallback((map) => {
@@ -497,24 +601,51 @@ export const MapView = forwardRef(
       }
     };
 
-    // Clear the current route
-    const clearRoute = () => {
-      setRouteData(null);
-      setMultipleRouteData([]);
-      setRouteInfo(null);
-
-      // Reset the map view to show all markers
-      if (locations.length > 0) {
-        fitMapBounds(locations);
+    // Complete overhaul of the clearRoute function (around line 505)
+const clearRoute = () => {
+  
+  // Clear all route data
+  setRouteData(null);
+  setStableRouteData(null);
+  setMultipleRouteData([]);
+  setStableMultipleRouteData([]);
+  setRouteInfo(null);
+  
+  // Clear polylines
+  setShowPolylines(false);
+  setRoutePaths([]);
+  
+  // Force a re-render of the map by updating the route render key
+  // And increment by a larger amount to ensure DOM state changes
+  setRouteRenderKey(prev => prev + 10);
+  
+  // Reset the map view to show all markers with generous padding
+  if (locations.length > 0) {
+    fitMapBounds(locations, 20); // Add 20% padding around markers
+  }
+  
+  // Clean up any remaining polylines by re-loading the map
+  // This is a more aggressive approach to ensure complete clearing
+  if (mapRef.current) {
+    const currentCenter = mapRef.current.getCenter();
+    const currentZoom = mapRef.current.getZoom();
+    
+    // Force the map to reset its internal state
+    setTimeout(() => {
+      if (mapRef.current) {
+        mapRef.current.setCenter(currentCenter);
+        mapRef.current.setZoom(currentZoom);
       }
-
-      // Add a small delay before notifying parent
-      setTimeout(() => {
-        if (onRouteChange) {
-          onRouteChange(false);
-        }
-      }, 50);
-    };
+    }, 50);
+  }
+  
+  // Add a small delay before notifying parent
+  setTimeout(() => {
+    if (onRouteChange) {
+      onRouteChange(false);
+    }
+  }, 100);
+};
 
     // Fix for the organizeLocationsByDay function
     const organizeLocationsByDay = useCallback(() => {
@@ -625,6 +756,64 @@ export const MapView = forwardRef(
     useEffect(() => {
     }, [days, locations]);
 
+    useEffect(() => {
+      // Extract polyline paths from multipleRouteData
+      if (multipleRouteData.length > 0) {
+        
+        try {
+          const paths = multipleRouteData.map((segment, index) => {
+            if (!segment.directions || !segment.directions.routes || !segment.directions.routes[0]) {
+              console.error('Invalid route segment data:', segment);
+              return null;
+            }
+            
+            // Get the path from the route
+            const route = segment.directions.routes[0];
+            const path = route.overview_path || [];
+            
+            // Convert to plain objects to avoid reference issues
+            const pathArray = path.map(point => ({
+              lat: point.lat(),
+              lng: point.lng()
+            }));
+            
+            return {
+              path: pathArray,
+              color: getRouteColor(index),
+              index: index,
+              from: segment.fromLocation?.name || segment.fromLocation?.locationName || 'Unknown',
+              to: segment.toLocation?.name || segment.toLocation?.locationName || 'Unknown'
+            };
+          }).filter(Boolean);
+          
+          setRoutePaths(paths);
+          
+          // Wait a moment for the map to be ready - but don't continuously update
+          if (paths.length > 0 && !showPolylines) {
+            setTimeout(() => {
+              setShowPolylines(true);
+            }, 200);
+          }
+        } catch (err) {
+          console.error('Failed to extract polyline paths:', err);
+        }
+      } else {
+        setRoutePaths([]);
+        setShowPolylines(false);
+      }
+    }, [multipleRouteData]); // Only depends on multipleRouteData which is set by button click
+
+    useEffect(() => {
+      // Store route data in stable references when they change
+      if (routeData) {
+        setStableRouteData(routeData);
+      }
+      
+      if (multipleRouteData.length > 0) {
+        setStableMultipleRouteData(multipleRouteData);
+      }
+    }, [routeData, multipleRouteData]);
+
     if (loadError)
       return (
         <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
@@ -653,9 +842,11 @@ export const MapView = forwardRef(
       <div className="h-full flex flex-col">
         <div className="flex-1 min-h-0">
           <GoogleMap
+            key={`map-container-${routeRenderKey}`}
             mapContainerStyle={mapContainerStyle}
-            center={defaultCenter}
-            zoom={10}
+            // Only use defaultCenter for initial render, not when locations exist
+            center={locations.length === 0 ? defaultCenter : undefined}
+            zoom={locations.length === 0 ? 10 : undefined}
             onLoad={onMapLoad}
             onClick={onMapClick}
             options={{
@@ -780,35 +971,69 @@ export const MapView = forwardRef(
             )}
 
             {/* Render the route if available - single route */}
-            {routeData && (
+            {(routeData || stableRouteData) && (
               <DirectionsRenderer
-                directions={routeData}
+                directions={routeData || stableRouteData}
                 options={{
                   polylineOptions: {
                     strokeColor: "#2BE92B", // Green color for route
                     strokeWeight: 5,
+                    clickable: true, // Make lines clickable
+                    zIndex: 10, // Ensure high z-index to prevent disappearing
                   },
                   suppressMarkers: true, // We already have our own markers
+                  preserveViewport: true, // Add this to prevent zoom affecting routes
+                  routeIndex: 0, // Explicitly set route index
                 }}
               />
             )}
 
-            {/* Render multiple routes for all modes */}
-            {multipleRouteData.length > 0 &&
-              multipleRouteData.map((routeSegment, index) => (
-                <DirectionsRenderer
-                  key={`route-segment-${index}`}
-                  directions={routeSegment.directions}
-                  options={{
-                    polylineOptions: {
-                      strokeColor: getRouteColor(index), // Different color per segment
+            {/* Instead, only render when multipleRouteData changes (via button click) */}
+            {(multipleRouteData.length > 0 || stableMultipleRouteData.length > 0) && 
+              (multipleRouteData.length > 0 ? multipleRouteData : stableMultipleRouteData).map((routeSegment, index) => {
+                if (!routeSegment.directions?.routes?.[0]) return null;
+                
+                return (
+                  <DirectionsRenderer
+                    key={`route-renderer-${index}-${routeSegment.fromLocation?.uniqueId || index}`}
+                    directions={routeSegment.directions}
+                    options={{
+                      polylineOptions: {
+                        strokeColor: getRouteColor(index),
+                        strokeWeight: 5,
+                        strokeOpacity: 0.9, // Increased opacity
+                        clickable: true,
+                        zIndex: 10 + index, // Ensure high z-index with increment for each route
+                      },
+                      suppressMarkers: true,
+                      preserveViewport: true, // This prevents zoom changes from affecting routes
+                      routeIndex: 0, // Explicitly set route index
+                    }}
+                  />
+                );
+              })
+            }
+
+            {/* Update polyline rendering to be more stable */}
+            {showPolylines && routePaths.length > 0 && (
+              <>
+                {routePaths.map((routePath, index) => (
+                  <Polyline
+                    key={`polyline-${index}`} // Remove routeRenderKey to prevent continuous updates
+                    path={routePath.path}
+                    options={{
+                      strokeColor: routePath.color,
                       strokeWeight: 5,
                       strokeOpacity: 0.8,
-                    },
-                    suppressMarkers: true, // We already have our own markers
-                  }}
-                />
-              ))}
+                      clickable: true,
+                    }}
+                    onClick={() => {
+                      console.log(`Route clicked: ${routePath.from} → ${routePath.to}`);
+                    }}
+                  />
+                ))}
+              </>
+            )}
           </GoogleMap>
         </div>
 
@@ -873,7 +1098,7 @@ export const MapView = forwardRef(
                             viewBox="0 0 24 24"
                             fill="currentColor"
                           >
-                            <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                            <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
                           </svg>
                           Transit
                         </button>
@@ -927,7 +1152,7 @@ export const MapView = forwardRef(
                                     viewBox="0 0 24 24"
                                     fill="currentColor"
                                   >
-                                    <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                                    <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
                                   </svg>
                                 ) : (
                                   <svg
@@ -996,7 +1221,7 @@ export const MapView = forwardRef(
                           viewBox="0 0 24 24"
                           fill="currentColor"
                         >
-                          <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                          <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
                         </svg>
                       ) : (
                         <svg
