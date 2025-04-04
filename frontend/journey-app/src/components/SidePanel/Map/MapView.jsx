@@ -112,6 +112,7 @@ export const MapView = forwardRef(
     const [showPolylines, setShowPolylines] = useState(false);
     const [stableRouteData, setStableRouteData] = useState(null);
     const [stableMultipleRouteData, setStableMultipleRouteData] = useState([]);
+    const [showAllLocations, setShowAllLocations] = useState(false);
 
     // Expose methods to parent components
     useImperativeHandle(ref, () => ({
@@ -141,16 +142,16 @@ export const MapView = forwardRef(
       },
       // Add this new method to expose locations
       getLocations: () => {
-        
         // Transform the locations array to match the format expected by weatherService.js
-        const transformedLocations = locations.map(location => {
+        const transformedLocations = locations.map((location) => {
           // Ensure we extract all possible coordinate formats
-          const coordinates = location.location ? {
-            lat: location.location.lat,
-            lng: location.location.lng
-          } : null;
-          
-          
+          const coordinates = location.location
+            ? {
+                lat: location.location.lat,
+                lng: location.location.lng,
+              }
+            : null;
+
           return {
             name: location.name || location.locationName,
             locationName: location.locationName,
@@ -161,12 +162,12 @@ export const MapView = forwardRef(
             lng: coordinates ? coordinates.lng : null,
             // Keep original properties for backward compatibility
             formattedAddress: location.address || location.formatted_address,
-            location: location.location
+            location: location.location,
           };
         });
-        
+
         return transformedLocations;
-      }
+      },
     }));
 
     const { isLoaded, loadError } = useJsApiLoader({
@@ -282,9 +283,11 @@ export const MapView = forwardRef(
       return dayLocations.map((location, index) => ({
         ...location,
         // Create a unique ID by combining the location name with the day and position
-        uniqueId: `${location.name || location.locationName}-${dayName}-${index}`,
+        uniqueId: `${
+          location.name || location.locationName
+        }-${dayName}-${index}`,
         // Keep track of which day this instance belongs to
-        dayName: dayName
+        dayName: dayName,
       }));
     };
 
@@ -296,95 +299,111 @@ export const MapView = forwardRef(
         alert("No day selected");
         return;
       }
-      
+
       // Clear any existing routes first
       setShowPolylines(false);
       setRoutePaths([]);
       setRouteData(null);
       setMultipleRouteData([]);
       setRouteInfo(null);
-      
+
+      // If showing all locations, switch to showing only current day's locations
+      if (showAllLocations) {
+        setShowAllLocations(false);
+      }
+
       // Get locations from the current day
       const dayLocationNames = currentDay.locations || [];
-      
+
       if (!dayLocationNames || dayLocationNames.length < 2) {
-        alert(`You need at least two locations on "${currentDay.date}" to create a route`);
+        alert(
+          `You need at least two locations on "${currentDay.date}" to create a route`
+        );
         return;
       }
-      
+
       // Better matching logic that handles both name fields
-      const dayLocations = locations.filter(loc => {
+      const dayLocations = locations.filter((loc) => {
         // Get both possible names for this location
         const locName = loc.name || "";
         const locInputName = loc.locationName || "";
-        
+
         // Check if any dayLocationName matches either name
-        return dayLocationNames.some(dayName => 
-          dayName === locName || dayName === locInputName
+        return dayLocationNames.some(
+          (dayName) => dayName === locName || dayName === locInputName
         );
       });
-      
+
       // Create day-specific copies of locations to prevent transit routing issues
-      const uniqueDayLocations = createDaySpecificLocations(dayLocations, currentDay.date);
-      
+      const uniqueDayLocations = createDaySpecificLocations(
+        dayLocations,
+        currentDay.date
+      );
+
       if (uniqueDayLocations.length < 2) {
         alert(`Could not find enough valid locations for "${currentDay.date}"`);
         return;
       }
-  
+
       // Use uniqueDayLocations instead of dayLocations for the rest of the function
       setIsCalculatingRoute(true);
       setMultipleRouteData([]);
       setRouteData(null);
-  
+
       try {
         const directionsService = new window.google.maps.DirectionsService();
-    
+
         // Create individual route legs
         let allRouteLegs = [];
         let totalDistance = 0;
         let totalDuration = 0;
         let allBounds = new window.google.maps.LatLngBounds();
         let allRouteResults = [];
-    
+
         // Process each pair of locations to create a leg
         for (let i = 0; i < uniqueDayLocations.length - 1; i++) {
           const origin = uniqueDayLocations[i].location;
           const destination = uniqueDayLocations[i + 1].location;
-    
+
           // Add a slight offset to coordinates when using transit mode if locations are identical
           // This helps Google Maps API distinguish between identical points
-          if (travelMode === "TRANSIT" && 
-              origin.lat === destination.lat && 
-              origin.lng === destination.lng) {
+          if (
+            travelMode === "TRANSIT" &&
+            origin.lat === destination.lat &&
+            origin.lng === destination.lng
+          ) {
             // Add a very small offset to the destination (0.0001 degree ≈ 10 meters)
             destination.lat += 0.0001;
             destination.lng += 0.0001;
           }
-    
+
           const legResult = await directionsService.route({
             origin,
             destination,
             travelMode: window.google.maps.TravelMode[travelMode],
           });
-    
+
           if (legResult.status === "OK") {
             // Same processing as before
             if (legResult.routes[0].bounds) {
               allBounds.union(legResult.routes[0].bounds);
             }
-    
+
             const leg = legResult.routes[0].legs[0];
             totalDistance += leg.distance.value;
             totalDuration += leg.duration.value;
-    
+
             allRouteLegs.push({
-              from: uniqueDayLocations[i].name || uniqueDayLocations[i].locationName,
-              to: uniqueDayLocations[i + 1].name || uniqueDayLocations[i + 1].locationName,
+              from:
+                uniqueDayLocations[i].name ||
+                uniqueDayLocations[i].locationName,
+              to:
+                uniqueDayLocations[i + 1].name ||
+                uniqueDayLocations[i + 1].locationName,
               distance: leg.distance.text,
               duration: leg.duration.text,
             });
-    
+
             allRouteResults.push({
               directions: legResult,
               index: i,
@@ -392,81 +411,94 @@ export const MapView = forwardRef(
               toLocation: uniqueDayLocations[i + 1],
             });
           } else {
-            throw new Error(`Could not calculate ${travelMode.toLowerCase()} route for leg ${i + 1}`);
+            throw new Error(
+              `Could not calculate ${travelMode.toLowerCase()} route for leg ${
+                i + 1
+              }`
+            );
           }
         }
-    
+
         // Format total distance and duration
-        const formattedTotalDistance = (totalDistance / 1000).toFixed(1) + " km";
+        const formattedTotalDistance =
+          (totalDistance / 1000).toFixed(1) + " km";
         const formattedTotalDuration = formatDuration(totalDuration);
-    
+
         // Create a more detailed route info object
         const routeInfoData = {
-          legs: uniqueDayLocations.map((loc, index) => {
-            if (index >= uniqueDayLocations.length - 1) return null; // Skip last location
-            
-            // Find the corresponding route leg
-            const routeLeg = allRouteLegs[index];
-            if (!routeLeg) return null;
-            
-            return {
-              from: loc.name || loc.locationName,
-              to: uniqueDayLocations[index + 1].name || uniqueDayLocations[index + 1].locationName,
-              distance: routeLeg.distance,
-              duration: routeLeg.duration
-            };
-          }).filter(Boolean), // Remove null entries
+          legs: uniqueDayLocations
+            .map((loc, index) => {
+              if (index >= uniqueDayLocations.length - 1) return null; // Skip last location
+
+              // Find the corresponding route leg
+              const routeLeg = allRouteLegs[index];
+              if (!routeLeg) return null;
+
+              return {
+                from: loc.name || loc.locationName,
+                to:
+                  uniqueDayLocations[index + 1].name ||
+                  uniqueDayLocations[index + 1].locationName,
+                distance: routeLeg.distance,
+                duration: routeLeg.duration,
+              };
+            })
+            .filter(Boolean), // Remove null entries
           total: {
             distance: formattedTotalDistance,
             duration: formattedTotalDuration,
             mode: travelMode,
             day: currentDay.date,
             // Add a list of all locations involved for easier matching
-            locations: uniqueDayLocations.map(loc => loc.name || loc.locationName)
+            locations: uniqueDayLocations.map(
+              (loc) => loc.name || loc.locationName
+            ),
           },
         };
-    
+
         // Store all route legs for rendering
         setMultipleRouteData(allRouteResults);
         setRouteInfo(routeInfoData);
-    
+
         // Fit map to show all locations
         if (mapRef.current) {
-          
           // If we have valid route bounds
           if (allBounds && !allBounds.isEmpty()) {
             // Create a temporary marker for each location to ensure we include all points
-            uniqueDayLocations.forEach(location => {
+            uniqueDayLocations.forEach((location) => {
               if (location.location) {
                 allBounds.extend(location.location);
               }
             });
-            
+
             // Calculate appropriate padding based on map size
             const mapDiv = mapRef.current.getDiv();
             const mapWidth = mapDiv.offsetWidth;
             const mapHeight = mapDiv.offsetHeight;
-            
+
             // Use relative padding - smaller maps need more padding percentage
-            const paddingPercent = Math.min(20, Math.max(10, 15 - Math.min(mapWidth, mapHeight) / 100));
-            
+            const paddingPercent = Math.min(
+              20,
+              Math.max(10, 15 - Math.min(mapWidth, mapHeight) / 100)
+            );
+
             // Convert percent to pixels (padding on all sides)
             const padding = {
               top: (mapHeight * paddingPercent) / 100,
               right: (mapWidth * paddingPercent) / 100,
               bottom: (mapHeight * paddingPercent) / 100,
-              left: (mapWidth * paddingPercent) / 100
+              left: (mapWidth * paddingPercent) / 100,
             };
-            
+
             // First fit to bounds with padding
             mapRef.current.fitBounds(allBounds, padding);
-            
+
             // After bounds are fitted, give the map a moment to update, then fine-tune the zoom
             setTimeout(() => {
               if (mapRef.current) {
                 const currentZoom = mapRef.current.getZoom();
                 const numLocations = uniqueDayLocations.length;
-                
+
                 // Logic to determine optimal zoom based on number of locations and distance
                 if (numLocations <= 2) {
                   // For just 2 locations, we can zoom in a bit more
@@ -481,16 +513,15 @@ export const MapView = forwardRef(
                 }
               }
             }, 300);
-            
           } else {
             fitMapBounds(uniqueDayLocations, 15);
           }
-          
+
           // Set a flag to indicate that a route has been calculated
           // This will help with re-centering if needed
           mapRef.current.routeDisplayed = true;
         }
-    
+
         // Notify parent with more detailed information
         setTimeout(() => {
           if (onRouteChange) {
@@ -501,15 +532,15 @@ export const MapView = forwardRef(
         console.error("Error calculating route:", error);
         alert(
           "Could not calculate route between these locations. " +
-          (travelMode === "TRANSIT"
-            ? "Public transportation might not be available for some legs of this journey."
-            : "Please try a different travel mode or locations.")
+            (travelMode === "TRANSIT"
+              ? "Public transportation might not be available for some legs of this journey."
+              : "Please try a different travel mode or locations.")
         );
       } finally {
         setIsCalculatingRoute(false);
       }
       // After success, explicitly increment the routeRenderKey once
-      setRouteRenderKey(prev => prev + 1);
+      setRouteRenderKey((prev) => prev + 1);
     };
 
     // Helper function to format duration in seconds to hours and minutes
@@ -526,21 +557,24 @@ export const MapView = forwardRef(
     // Fit map to show all markers
     const fitMapBounds = useCallback((locationsToFit, paddingPercent = 20) => {
       if (!mapRef.current || !locationsToFit?.length) return;
-    
+
       const bounds = new window.google.maps.LatLngBounds();
       let validLocationCount = 0;
-      
+
       // Add all valid locations to bounds
       locationsToFit.forEach((location) => {
-        if (location.location && location.location.lat && location.location.lng) {
+        if (
+          location.location &&
+          location.location.lat &&
+          location.location.lng
+        ) {
           bounds.extend(location.location);
           validLocationCount++;
         }
       });
-    
+
       // Only fit bounds if we have valid locations
       if (validLocationCount > 0) {
-        
         // Calculate padding as percentage of map width/height
         const mapDiv = mapRef.current.getDiv();
         const mapWidth = mapDiv.offsetWidth;
@@ -551,34 +585,38 @@ export const MapView = forwardRef(
           bottom: (mapHeight * paddingPercent) / 100,
           left: (mapWidth * paddingPercent) / 100,
         };
-        
+
         // Fit bounds with padding
         mapRef.current.fitBounds(bounds, padding);
-        
+
         // Add a listener to adjust zoom level once bounds are set
-        const listener = window.google.maps.event.addListener(mapRef.current, "idle", () => {
-          const zoom = mapRef.current.getZoom();
-          
-          // Adjust zoom level based on number of locations and map size
-          if (validLocationCount === 1) {
-            // For a single location, zoom in closer
-            mapRef.current.setZoom(15);
-          } else if (validLocationCount === 2) {
-            // For two locations, don't zoom out too far
-            if (zoom < 9) mapRef.current.setZoom(9);
-            if (zoom > 14) mapRef.current.setZoom(14);
-          } else if (validLocationCount <= 5) {
-            // For a few locations, ensure reasonable zoom
-            if (zoom < 8) mapRef.current.setZoom(8);
-            if (zoom > 13) mapRef.current.setZoom(13);
-          } else {
-            // For many locations, ensure everything fits
-            if (zoom > 12) mapRef.current.setZoom(12);
+        const listener = window.google.maps.event.addListener(
+          mapRef.current,
+          "idle",
+          () => {
+            const zoom = mapRef.current.getZoom();
+
+            // Adjust zoom level based on number of locations and map size
+            if (validLocationCount === 1) {
+              // For a single location, zoom in closer
+              mapRef.current.setZoom(15);
+            } else if (validLocationCount === 2) {
+              // For two locations, don't zoom out too far
+              if (zoom < 9) mapRef.current.setZoom(9);
+              if (zoom > 14) mapRef.current.setZoom(14);
+            } else if (validLocationCount <= 5) {
+              // For a few locations, ensure reasonable zoom
+              if (zoom < 8) mapRef.current.setZoom(8);
+              if (zoom > 13) mapRef.current.setZoom(13);
+            } else {
+              // For many locations, ensure everything fits
+              if (zoom > 12) mapRef.current.setZoom(12);
+            }
+
+            // Remove this listener after first run to avoid infinite loops
+            window.google.maps.event.removeListener(listener);
           }
-          
-          // Remove this listener after first run to avoid infinite loops
-          window.google.maps.event.removeListener(listener);
-        });
+        );
       }
     }, []);
 
@@ -602,115 +640,121 @@ export const MapView = forwardRef(
     };
 
     // Complete overhaul of the clearRoute function (around line 505)
-const clearRoute = () => {
-  
-  // Clear all route data
-  setRouteData(null);
-  setStableRouteData(null);
-  setMultipleRouteData([]);
-  setStableMultipleRouteData([]);
-  setRouteInfo(null);
-  
-  // Clear polylines
-  setShowPolylines(false);
-  setRoutePaths([]);
-  
-  // Force a re-render of the map by updating the route render key
-  // And increment by a larger amount to ensure DOM state changes
-  setRouteRenderKey(prev => prev + 10);
-  
-  // Reset the map view to show all markers with generous padding
-  if (locations.length > 0) {
-    fitMapBounds(locations, 20); // Add 20% padding around markers
-  }
-  
-  // Clean up any remaining polylines by re-loading the map
-  // This is a more aggressive approach to ensure complete clearing
-  if (mapRef.current) {
-    const currentCenter = mapRef.current.getCenter();
-    const currentZoom = mapRef.current.getZoom();
-    
-    // Force the map to reset its internal state
-    setTimeout(() => {
-      if (mapRef.current) {
-        mapRef.current.setCenter(currentCenter);
-        mapRef.current.setZoom(currentZoom);
+    const clearRoute = () => {
+      // Clear all route data
+      setRouteData(null);
+      setStableRouteData(null);
+      setMultipleRouteData([]);
+      setStableMultipleRouteData([]);
+      setRouteInfo(null);
+
+      // Clear polylines
+      setShowPolylines(false);
+      setRoutePaths([]);
+
+      // Force a re-render of the map by updating the route render key
+      // And increment by a larger amount to ensure DOM state changes
+      setRouteRenderKey((prev) => prev + 10);
+
+      // Reset the map view to show all markers with generous padding
+      if (locations.length > 0) {
+        fitMapBounds(locations, 20); // Add 20% padding around markers
       }
-    }, 50);
-  }
-  
-  // Add a small delay before notifying parent
-  setTimeout(() => {
-    if (onRouteChange) {
-      onRouteChange(false);
-    }
-  }, 100);
-};
+
+      // Clean up any remaining polylines by re-loading the map
+      // This is a more aggressive approach to ensure complete clearing
+      if (mapRef.current) {
+        const currentCenter = mapRef.current.getCenter();
+        const currentZoom = mapRef.current.getZoom();
+
+        // Force the map to reset its internal state
+        setTimeout(() => {
+          if (mapRef.current) {
+            mapRef.current.setCenter(currentCenter);
+            mapRef.current.setZoom(currentZoom);
+          }
+        }, 50);
+      }
+
+      // Add a small delay before notifying parent
+      setTimeout(() => {
+        if (onRouteChange) {
+          onRouteChange(false);
+        }
+      }, 100);
+    };
 
     // Fix for the organizeLocationsByDay function
     const organizeLocationsByDay = useCallback(() => {
       if (!content) return [];
-      
+
       // Extract dates and locations with their positions
       const dateRegex = /!date\{([^}]+)\}/g;
       const locationRegex = /@location\{([^}]+)\}/g;
-      
-      const dates = [...content.matchAll(dateRegex)].map(match => ({
+
+      const dates = [...content.matchAll(dateRegex)].map((match) => ({
         value: match[1],
-        position: match.index
+        position: match.index,
       }));
-      
-      const contentLocations = [...content.matchAll(locationRegex)].map(match => ({
-        // Store the locationName as it appears in content, not name
-        locationName: match[1],
-        position: match.index
-      }));
-      
+
+      const contentLocations = [...content.matchAll(locationRegex)].map(
+        (match) => ({
+          // Store the locationName as it appears in content, not name
+          locationName: match[1],
+          position: match.index,
+        })
+      );
+
       // If no dates, all locations belong to one day
       if (dates.length === 0) {
-        return contentLocations.length > 0 ? [{
-          date: "All days",
-          // Store locationName instead of name
-          locations: contentLocations.map(loc => loc.locationName)
-        }] : [];
+        return contentLocations.length > 0
+          ? [
+              {
+                date: "All days",
+                // Store locationName instead of name
+                locations: contentLocations.map((loc) => loc.locationName),
+              },
+            ]
+          : [];
       }
-      
+
       // Sort dates by position
       dates.sort((a, b) => a.position - b.position);
-      
+
       // Create days array
       const daysArray = [];
-      
+
       // Add locations before first date as "Before trip"
       const beforeTripLocations = contentLocations
-        .filter(loc => loc.position < dates[0].position)
-        .map(loc => loc.locationName); // Use locationName
-      
+        .filter((loc) => loc.position < dates[0].position)
+        .map((loc) => loc.locationName); // Use locationName
+
       if (beforeTripLocations.length > 0) {
         daysArray.push({
           date: "Before trip",
-          locations: beforeTripLocations
+          locations: beforeTripLocations,
         });
       }
-      
+
       // Add locations between dates
       for (let i = 0; i < dates.length; i++) {
         const currentDate = dates[i];
         const nextDate = i < dates.length - 1 ? dates[i + 1] : null;
-        
+
         const dayLocations = contentLocations
-          .filter(loc => 
-            loc.position > currentDate.position && 
-            (!nextDate || loc.position < nextDate.position)
+          .filter(
+            (loc) =>
+              loc.position > currentDate.position &&
+              (!nextDate || loc.position < nextDate.position)
           )
-          .map(loc => loc.locationName); // Use locationName consistently
-        
+          .map((loc) => loc.locationName); // Use locationName consistently
+
         daysArray.push({
           date: currentDate.value,
-          locations: dayLocations
+          locations: dayLocations,
         });
       }
-      
+
       return daysArray;
     }, [content]);
 
@@ -725,69 +769,79 @@ const clearRoute = () => {
     const goToPreviousDay = () => {
       if (currentDayIndex > 0) {
         const newIndex = currentDayIndex - 1;
-        
+
         // Clear any existing routes
         clearRoute();
-        
+
         // Just update the day index without creating a route
         setCurrentDayIndex(newIndex);
-        
+
         // Remove the automatic route calculation
         // No longer automatically calculate routes when changing days
       }
     };
-    
+
     const goToNextDay = () => {
       if (currentDayIndex < days.length - 1) {
         const newIndex = currentDayIndex + 1;
-        
+
         // Clear any existing routes
         clearRoute();
-        
+
         // Just update the day index without creating a route
         setCurrentDayIndex(newIndex);
-        
+
         // Remove the automatic route calculation
         // No longer automatically calculate routes when changing days
       }
     };
-    
+
     // Additional debug function
-    useEffect(() => {
-    }, [days, locations]);
+    useEffect(() => {}, [days, locations]);
 
     useEffect(() => {
       // Extract polyline paths from multipleRouteData
       if (multipleRouteData.length > 0) {
-        
         try {
-          const paths = multipleRouteData.map((segment, index) => {
-            if (!segment.directions || !segment.directions.routes || !segment.directions.routes[0]) {
-              console.error('Invalid route segment data:', segment);
-              return null;
-            }
-            
-            // Get the path from the route
-            const route = segment.directions.routes[0];
-            const path = route.overview_path || [];
-            
-            // Convert to plain objects to avoid reference issues
-            const pathArray = path.map(point => ({
-              lat: point.lat(),
-              lng: point.lng()
-            }));
-            
-            return {
-              path: pathArray,
-              color: getRouteColor(index),
-              index: index,
-              from: segment.fromLocation?.name || segment.fromLocation?.locationName || 'Unknown',
-              to: segment.toLocation?.name || segment.toLocation?.locationName || 'Unknown'
-            };
-          }).filter(Boolean);
-          
+          const paths = multipleRouteData
+            .map((segment, index) => {
+              if (
+                !segment.directions ||
+                !segment.directions.routes ||
+                !segment.directions.routes[0]
+              ) {
+                console.error("Invalid route segment data:", segment);
+                return null;
+              }
+
+              // Get the path from the route
+              const route = segment.directions.routes[0];
+              const path = route.overview_path || [];
+
+              // Convert to plain objects to avoid reference issues
+              const pathArray = path.map((point) => ({
+                lat: point.lat(),
+                lng: point.lng(),
+              }));
+
+              return {
+                path: pathArray,
+                color: getRouteColor(index),
+                index: index,
+                from:
+                  segment.fromLocation?.name ||
+                  segment.fromLocation?.locationName ||
+                  "Unknown",
+                to:
+                  segment.toLocation?.name ||
+                  segment.toLocation?.locationName ||
+                  "Unknown",
+              };
+            })
+            .filter(Boolean);
+
           setRoutePaths(paths);
-          
+
           // Wait a moment for the map to be ready - but don't continuously update
           if (paths.length > 0 && !showPolylines) {
             setTimeout(() => {
@@ -795,7 +849,7 @@ const clearRoute = () => {
             }, 200);
           }
         } catch (err) {
-          console.error('Failed to extract polyline paths:', err);
+          console.error("Failed to extract polyline paths:", err);
         }
       } else {
         setRoutePaths([]);
@@ -808,11 +862,37 @@ const clearRoute = () => {
       if (routeData) {
         setStableRouteData(routeData);
       }
-      
+
       if (multipleRouteData.length > 0) {
         setStableMultipleRouteData(multipleRouteData);
       }
     }, [routeData, multipleRouteData]);
+
+    // Add effect to adjust map bounds when toggling between all locations and current day
+    useEffect(() => {
+      if (!mapRef.current || locations.length === 0) return;
+
+      // If showing all locations, fit the map to show all of them
+      if (showAllLocations) {
+        fitMapBounds(locations, 15);
+      } else {
+        // Otherwise fit only to the current day's locations
+        if (days.length > 0 && days[currentDayIndex]) {
+          const dayLocationNames = days[currentDayIndex].locations || [];
+          const currentDayLocations = locations.filter((location) => {
+            const locName = location.name || "";
+            const locInputName = location.locationName || "";
+            return dayLocationNames.some(
+              (dayName) => dayName === locName || dayName === locInputName
+            );
+          });
+
+          if (currentDayLocations.length > 0) {
+            fitMapBounds(currentDayLocations, 15);
+          }
+        }
+      }
+    }, [showAllLocations, locations, days, currentDayIndex, fitMapBounds]);
 
     if (loadError)
       return (
@@ -864,21 +944,10 @@ const clearRoute = () => {
               ],
             }}
           >
-            {/* Only show markers for current day if days exist */}
-            {days.length > 0 && days[currentDayIndex] ? 
-              locations
-                .filter(location => {
-                  // Get the current day's location names
-                  const dayLocationNames = days[currentDayIndex].locations || [];
-                  const locName = location.name || "";
-                  const locInputName = location.locationName || "";
-                  
-                  // Check if this location belongs to the current day
-                  return dayLocationNames.some(dayName => 
-                    dayName === locName || dayName === locInputName
-                  );
-                })
-                .map((location, idx) => (
+            {/* Show either all markers or only current day markers based on the toggle */}
+            {showAllLocations
+              ? // Show all locations when toggle is on
+                locations.map((location, idx) => (
                   <Marker
                     key={`${location.placeId || location.locationName}-${idx}`}
                     position={location.location}
@@ -906,36 +975,81 @@ const clearRoute = () => {
                     }}
                   />
                 ))
+              : days.length > 0 && days[currentDayIndex]
+              ? // Default behavior - only show markers for current day
+                locations
+                  .filter((location) => {
+                    // Get the current day's location names
+                    const dayLocationNames =
+                      days[currentDayIndex].locations || [];
+                    const locName = location.name || "";
+                    const locInputName = location.locationName || "";
+
+                    // Check if this location belongs to the current day
+                    return dayLocationNames.some(
+                      (dayName) =>
+                        dayName === locName || dayName === locInputName
+                    );
+                  })
+                  .map((location, idx) => (
+                    <Marker
+                      key={`${
+                        location.placeId || location.locationName
+                      }-${idx}`}
+                      position={location.location}
+                      title={location.name || location.locationName}
+                      onClick={() => handleMarkerClick(location)}
+                      onLoad={(marker) => {
+                        if (location.placeId) {
+                          markersRef.current[location.placeId] = marker;
+                        }
+                      }}
+                      animation={window.google.maps.Animation.DROP}
+                      label={{
+                        text: `${idx + 1}`,
+                        color: "#00008B",
+                        fontWeight: "bold",
+                      }}
+                      icon={{
+                        path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                        fillColor: "#3B82F6",
+                        fillOpacity: 1,
+                        strokeWeight: 2,
+                        strokeColor: "#00008B",
+                        scale: 1.5,
+                        anchor: new window.google.maps.Point(12, 24),
+                      }}
+                    />
+                  ))
               : locations.map((location, idx) => (
-                // Original marker rendering
-                <Marker
-                  key={`${location.placeId || location.locationName}-${idx}`}
-                  position={location.location}
-                  title={location.name || location.locationName}
-                  onClick={() => handleMarkerClick(location)}
-                  onLoad={(marker) => {
-                    if (location.placeId) {
-                      markersRef.current[location.placeId] = marker;
-                    }
-                  }}
-                  animation={window.google.maps.Animation.DROP}
-                  label={{
-                    text: `${idx + 1}`,
-                    color: "#00008B",
-                    fontWeight: "bold",
-                  }}
-                  icon={{
-                    path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                    fillColor: "#3B82F6",
-                    fillOpacity: 1,
-                    strokeWeight: 2,
-                    strokeColor: "#00008B",
-                    scale: 1.5,
-                    anchor: new window.google.maps.Point(12, 24),
-                  }}
-                />
-              ))
-            }
+                  // Original marker rendering
+                  <Marker
+                    key={`${location.placeId || location.locationName}-${idx}`}
+                    position={location.location}
+                    title={location.name || location.locationName}
+                    onClick={() => handleMarkerClick(location)}
+                    onLoad={(marker) => {
+                      if (location.placeId) {
+                        markersRef.current[location.placeId] = marker;
+                      }
+                    }}
+                    animation={window.google.maps.Animation.DROP}
+                    label={{
+                      text: `${idx + 1}`,
+                      color: "#00008B",
+                      fontWeight: "bold",
+                    }}
+                    icon={{
+                      path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
+                      fillColor: "#3B82F6",
+                      fillOpacity: 1,
+                      strokeWeight: 2,
+                      strokeColor: "#00008B",
+                      scale: 1.5,
+                      anchor: new window.google.maps.Point(12, 24),
+                    }}
+                  />
+                ))}
 
             {selectedMarker && (
               <InfoWindow
@@ -989,13 +1103,19 @@ const clearRoute = () => {
             )}
 
             {/* Instead, only render when multipleRouteData changes (via button click) */}
-            {(multipleRouteData.length > 0 || stableMultipleRouteData.length > 0) && 
-              (multipleRouteData.length > 0 ? multipleRouteData : stableMultipleRouteData).map((routeSegment, index) => {
+            {(multipleRouteData.length > 0 ||
+              stableMultipleRouteData.length > 0) &&
+              (multipleRouteData.length > 0
+                ? multipleRouteData
+                : stableMultipleRouteData
+              ).map((routeSegment, index) => {
                 if (!routeSegment.directions?.routes?.[0]) return null;
-                
+
                 return (
                   <DirectionsRenderer
-                    key={`route-renderer-${index}-${routeSegment.fromLocation?.uniqueId || index}`}
+                    key={`route-renderer-${index}-${
+                      routeSegment.fromLocation?.uniqueId || index
+                    }`}
                     directions={routeSegment.directions}
                     options={{
                       polylineOptions: {
@@ -1011,8 +1131,7 @@ const clearRoute = () => {
                     }}
                   />
                 );
-              })
-            }
+              })}
 
             {/* Update polyline rendering to be more stable */}
             {showPolylines && routePaths.length > 0 && (
@@ -1028,7 +1147,9 @@ const clearRoute = () => {
                       clickable: true,
                     }}
                     onClick={() => {
-                      console.log(`Route clicked: ${routePath.from} → ${routePath.to}`);
+                      console.log(
+                        `Route clicked: ${routePath.from} → ${routePath.to}`
+                      );
                     }}
                   />
                 ))}
@@ -1040,163 +1161,215 @@ const clearRoute = () => {
         {/* Location list below map for quick access */}
         {locations.length > 0 ? (
           <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
-            <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex justify-between items-center">
-              <h3 className="font-medium text-sm dark:text-white">
-                Mentioned Locations ({locations.length})
-              </h3>
-
-              {locations.length <= 1 && (
-                <h3 className="font-small text-sm dark:text-white text-slate-400">
-                  Add more locations to create a route
-                </h3>
-              )}
-
-              {locations.length >= 2 && (
-                <div className="flex items-start gap-2">
-                  {multipleRouteData.length > 0 || routeData ? (
+            <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex flex-col gap-2">
+              <div className="flex justify-between items-center">
+                <div className="">
+                  <h3 className="font-medium text-sm dark:text-white py-3">
+                    Mentioned Locations ({locations.length})
+                  </h3>
+                  {days.length > 1 && (
                     <button
-                      onClick={clearRoute}
-                      className="text-xs px-3 py-2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                      onClick={() => setShowAllLocations(!showAllLocations)}
+                      disabled={
+                        multipleRouteData.length > 0 || routeData !== null
+                      }
+                      className={`text-xs px-4 py-1.5 rounded-full flex items-center gap-1 self-center transition-all
+                    ${
+                      showAllLocations
+                        ? "bg-primary hover:bg-blue-700 text-white shadow-md shadow-primary/20"
+                        : "bg-slate-200 hover:bg-slate-300 dark:bg-slate-600 text-slate-600 dark:text-slate-300"
+                    }
+                    ${
+                      multipleRouteData.length > 0 || routeData !== null
+                        ? "opacity-50 cursor-not-allowed"
+                        : "hover:bg-opacity-80 hover:shadow-sm hover:translate-y-[-1px]"
+                    }
+                  `}
                     >
-                      Clear Route
-                    </button>
-                  ) : (
-                    <div className="flex gap-2">
-                      {/* Transportation mode selection (vertically stacked) */}
-                      <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
-                        <button
-                          onClick={() => setTravelMode("DRIVING")}
-                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
-                            travelMode === "DRIVING"
-                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                          }`}
-                          title="Driving"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-3.5 w-3.5 mr-1.5"
-                            viewBox="0 0 512 512"
-                            fill="currentColor"
-                          >
-                            <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
-                          </svg>
-                          Car
-                        </button>
-                        <button
-                          onClick={() => setTravelMode("TRANSIT")}
-                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
-                            travelMode === "TRANSIT"
-                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                          }`}
-                          title="Public Transit"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-3.5 w-3.5 mr-1.5"
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                          >
-                            <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
-                          </svg>
-                          Transit
-                        </button>
-                        <button
-                          onClick={() => setTravelMode("WALKING")}
-                          className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
-                            travelMode === "WALKING"
-                              ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
-                          }`}
-                          title="Walking"
-                        >
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="h-3.5 w-3.5 mr-1.5" 
-                            viewBox="0 0 24 24"
-                            fill="currentColor"
-                          >
-                            <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
-                          </svg>
-                          Walk
-                        </button>
-                      </div>
-                        
-                      <div className="flex flex-col">
-                        {/* Create Route button - smaller size and width */}
-                        <button
-                          onClick={calculateRouteForLocations}
-                          disabled={isCalculatingRoute}
-                          className="flex items-center justify-center gap-1 text-xs h-full px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
-                        >
-                          <MdDirections className="text-sm" />
-                          <span className="whitespace-nowrap">
-                            {isCalculatingRoute ? (
-                              "Calculating..."
-                            ) : (
-                              <>
-                                {travelMode === "DRIVING" ? (
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="h-3.5 w-3.5 mr-1 inline-block"
-                                    viewBox="0 0 512 512"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
-                                  </svg>
-                                ) : travelMode === "TRANSIT" ? (
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="h-3.5 w-3.5 mr-1 inline-block"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
-                                  </svg>
-                                ) : (
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="h-3.5 w-3.5 mr-1 inline-block"
-                                    viewBox="0 0 24 24"
-                                    fill="currentColor"
-                                  >
-                                    <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
-                                  </svg>
-                                )}
-                                Route
-                              </>
-                            )}
-                          </span>
-                        </button>
-                      </div>
-                          
-                      {/* Day navigation - moved below the route controls */}
-                      {days.length > 1 && (
-                        <div className="flex items-center">
-                          <button
-                            onClick={goToPreviousDay}
-                            disabled={currentDayIndex <= 0 || isCalculatingRoute}
-                            className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
-                          >
-                            ◀
-                          </button>
-                          <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                            {days[currentDayIndex]?.date || "All days"}
-                          </span>
-                          <button
-                            onClick={goToNextDay}
-                            disabled={currentDayIndex >= days.length - 1 || isCalculatingRoute}
-                            className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
-                          >
-                            ▶
-                          </button>
-                        </div>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          showAllLocations ? "rotate-180" : ""
+                        }`}
+                        viewBox="0 0 20 20"
+                        fill="currentColor"
+                      >
+                        <path
+                          fillRule="evenodd"
+                          d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                      {showAllLocations
+                        ? "Show Current Day Only"
+                        : "Show All Locations"}
+
+                      {(multipleRouteData.length > 0 || routeData !== null) && (
+                        <span className="ml-1 text-xs opacity-80">
+                          (route active)
+                        </span>
                       )}
-                    </div>
+                    </button>
                   )}
                 </div>
-              )}
+                {locations.length <= 1 && (
+                  <h3 className="font-small text-sm dark:text-white text-slate-400">
+                    Add more locations to create a route
+                  </h3>
+                )}
+
+                {locations.length >= 2 && (
+                  <div className="flex items-start gap-2">
+                    {multipleRouteData.length > 0 || routeData ? (
+                      <button
+                        onClick={clearRoute}
+                        className="text-xs px-3 py-2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                      >
+                        Clear Route
+                      </button>
+                    ) : (
+                      <div className="flex gap-2">
+                        {/* Transportation mode selection (vertically stacked) */}
+                        <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
+                          <button
+                            onClick={() => setTravelMode("DRIVING")}
+                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                              travelMode === "DRIVING"
+                                ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                            title="Driving"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="h-3.5 w-3.5 mr-1.5"
+                              viewBox="0 0 512 512"
+                              fill="currentColor"
+                            >
+                              <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
+                            </svg>
+                            Car
+                          </button>
+                          <button
+                            onClick={() => setTravelMode("TRANSIT")}
+                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                              travelMode === "TRANSIT"
+                                ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                            title="Public Transit"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="h-3.5 w-3.5 mr-1.5"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                            >
+                              <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                            </svg>
+                            Transit
+                          </button>
+                          <button
+                            onClick={() => setTravelMode("WALKING")}
+                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                              travelMode === "WALKING"
+                                ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
+                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                            }`}
+                            title="Walking"
+                          >
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className="h-3.5 w-3.5 mr-1.5"
+                              viewBox="0 0 24 24"
+                              fill="currentColor"
+                            >
+                              <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
+                            </svg>
+                            Walk
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col">
+                          {/* Create Route button - smaller size and width */}
+                          <button
+                            onClick={calculateRouteForLocations}
+                            disabled={isCalculatingRoute}
+                            className="flex items-center justify-center gap-1 text-xs h-full px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
+                          >
+                            <MdDirections className="text-sm" />
+                            <span className="whitespace-nowrap">
+                              {isCalculatingRoute ? (
+                                "Calculating..."
+                              ) : (
+                                <>
+                                  {travelMode === "DRIVING" ? (
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      className="h-3.5 w-3.5 mr-1 inline-block"
+                                      viewBox="0 0 512 512"
+                                      fill="currentColor"
+                                    >
+                                      <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
+                                    </svg>
+                                  ) : travelMode === "TRANSIT" ? (
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      className="h-3.5 w-3.5 mr-1 inline-block"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                    >
+                                      <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                                    </svg>
+                                  ) : (
+                                    <svg
+                                      xmlns="http://www.w3.org/2000/svg"
+                                      className="h-3.5 w-3.5 mr-1 inline-block"
+                                      viewBox="0 0 24 24"
+                                      fill="currentColor"
+                                    >
+                                      <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
+                                    </svg>
+                                  )}
+                                  Route
+                                </>
+                              )}
+                            </span>
+                          </button>
+                        </div>
+
+                        {/* Day navigation - moved below the route controls */}
+                        {days.length > 1 && (
+                          <div className="flex items-center">
+                            <button
+                              onClick={goToPreviousDay}
+                              disabled={
+                                currentDayIndex <= 0 || isCalculatingRoute
+                              }
+                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                            >
+                              ◀
+                            </button>
+                            <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                              {days[currentDayIndex]?.date || "All days"}
+                            </span>
+                            <button
+                              onClick={goToNextDay}
+                              disabled={
+                                currentDayIndex >= days.length - 1 ||
+                                isCalculatingRoute
+                              }
+                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                            >
+                              ▶
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Route summary section */}
@@ -1238,35 +1411,23 @@ const clearRoute = () => {
                       {routeInfo.legs[routeInfo.legs.length - 1].to}
                     </h4>
                     <p className="text-xs text-green-600 dark:text-green-500 mt-1">
-                      Total: {routeInfo.total.distance} ({routeInfo.total.duration})
+                      Total: {routeInfo.total.distance} (
+                      {routeInfo.total.duration})
                     </p>
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Modify the locations list rendering to show only current day's locations */}
+            {/* Modify the locations list rendering to conditionally show all locations */}
             <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
-              {/* Filter locations to show only those for the current day */}
-              {days[currentDayIndex] ? 
-                locations
-                  .filter(location => {
-                    // Get the current day's location names
-                    const dayLocationNames = days[currentDayIndex].locations || [];
-                    const locName = location.name || "";
-                    const locInputName = location.locationName || "";
-                    
-                    // Check if this location belongs to the current day
-                    return dayLocationNames.some(dayName => 
-                      dayName === locName || dayName === locInputName
-                    );
-                  })
-                  .map((location, idx) => (
+              {/* Show either all locations or just those for current day based on toggle */}
+              {showAllLocations
+                ? locations.map((location, idx) => (
                     <li
                       key={idx}
                       className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
                       onClick={() => {
-                        // Center map on this location
                         if (mapRef.current) {
                           mapRef.current.panTo(location.location);
                           mapRef.current.setZoom(15);
@@ -1287,63 +1448,107 @@ const clearRoute = () => {
                           </p>
                         )}
                       </div>
-
-                      {/* Show leg information if route is calculated */}
-                      {routeInfo && multipleRouteData.length > 0 && (
-                        <div className="text-right ml-2">
-                          {(() => {
-                            // Find the route leg where this location is the origin
-                            const legIndex = routeInfo.legs.findIndex(leg => 
-                              (leg.from === (location.name || location.locationName))
-                            );
-                            
-                            if (legIndex !== -1) {
-                              return (
-                                <>
-                                  <div className="text-xs text-green-600 dark:text-green-500">
-                                    {routeInfo.legs[legIndex].distance}
-                                  </div>
-                                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                                    {routeInfo.legs[legIndex].duration}
-                                  </div>
-                                </>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </div>
-                      )}
                     </li>
                   ))
+                : days[currentDayIndex]
+                ? locations
+                    .filter((location) => {
+                      // Get the current day's location names
+                      const dayLocationNames =
+                        days[currentDayIndex].locations || [];
+                      const locName = location.name || "";
+                      const locInputName = location.locationName || "";
+
+                      // Check if this location belongs to the current day
+                      return dayLocationNames.some(
+                        (dayName) =>
+                          dayName === locName || dayName === locInputName
+                      );
+                    })
+                    .map((location, idx) => (
+                      <li
+                        key={idx}
+                        className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
+                        onClick={() => {
+                          // Center map on this location
+                          if (mapRef.current) {
+                            mapRef.current.panTo(location.location);
+                            mapRef.current.setZoom(15);
+                          }
+                          handleMarkerClick(location);
+                        }}
+                      >
+                        <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
+                          {idx + 1}
+                        </span>
+                        <div className="flex-grow">
+                          <span className="text-sm dark:text-white font-medium">
+                            {location.name || location.locationName}
+                          </span>
+                          {location.address && (
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
+                              {location.address}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Show leg information if route is calculated */}
+                        {routeInfo && multipleRouteData.length > 0 && (
+                          <div className="text-right ml-2">
+                            {(() => {
+                              // Find the route leg where this location is the origin
+                              const legIndex = routeInfo.legs.findIndex(
+                                (leg) =>
+                                  leg.from ===
+                                  (location.name || location.locationName)
+                              );
+
+                              if (legIndex !== -1) {
+                                return (
+                                  <>
+                                    <div className="text-xs text-green-600 dark:text-green-500">
+                                      {routeInfo.legs[legIndex].distance}
+                                    </div>
+                                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                                      {routeInfo.legs[legIndex].duration}
+                                    </div>
+                                  </>
+                                );
+                              }
+                              return null;
+                            })()}
+                          </div>
+                        )}
+                      </li>
+                    ))
                 : locations.map((location, idx) => (
-                  // Original rendering for when no days are defined
-                  <li
-                    key={idx}
-                    className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
-                    onClick={() => {
-                      if (mapRef.current) {
-                        mapRef.current.panTo(location.location);
-                        mapRef.current.setZoom(15);
-                      }
-                      handleMarkerClick(location);
-                    }}
-                  >
-                    <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
-                      {idx + 1}
-                    </span>
-                    <div className="flex-grow">
-                      <span className="text-sm dark:text-white font-medium">
-                        {location.name || location.locationName}
+                    // Original rendering for when no days are defined
+                    <li
+                      key={idx}
+                      className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
+                      onClick={() => {
+                        if (mapRef.current) {
+                          mapRef.current.panTo(location.location);
+                          mapRef.current.setZoom(15);
+                        }
+                        handleMarkerClick(location);
+                      }}
+                    >
+                      <span className="w-6 h-6 bg-primary text-white flex items-center justify-center rounded-full text-xs mr-3">
+                        {idx + 1}
                       </span>
-                      {location.address && (
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
-                          {location.address}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))
-              }
+                      <div className="flex-grow">
+                        <span className="text-sm dark:text-white font-medium">
+                          {location.name || location.locationName}
+                        </span>
+                        {location.address && (
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
+                            {location.address}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  ))}
             </ul>
           </div>
         ) : content ? (

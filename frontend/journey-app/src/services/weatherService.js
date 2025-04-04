@@ -401,20 +401,43 @@ function parseTime(timeString) {
   }
 }
 
-// Format weather data consistently regardless of API source
+// Update the formatWeatherData function to handle both forecast and historical data
+
 function formatWeatherData(data) {
   try {
+    console.log("Raw weather data for formatting:", data);
+    
+    // Determine if this is historical data (structure is different)
+    const isHistorical = data.dt && !data.pop && (data.rain || data.main);
+    
+    // Extract precipitation data from the appropriate source
+    let precipitation = 0;
+    
+    if (data.pop !== undefined) {
+      // Forecast data - pop is probability of precipitation (0-1)
+      precipitation = Math.round(data.pop * 100);
+      console.log("Forecast precipitation probability:", precipitation + "%");
+    } else if (data.rain) {
+      // Historical data or current weather with rain
+      const rainAmount = data.rain['1h'] || data.rain['3h'] || 0;
+      // For historical data, convert mm of rain to a percentage value for UI consistency
+      precipitation = rainAmount > 0 ? Math.min(100, Math.round(rainAmount * 25)) : 0;
+      console.log("Rain amount:", rainAmount + "mm converted to " + precipitation + "% for UI");
+    }
+    
     const formattedData = {
-      type: "forecast",
+      type: isHistorical ? "historical" : "forecast",
       temp: Math.round(data.main.temp),
       feels_like: Math.round(data.main.feels_like),
       humidity: data.main.humidity,
       description: data.weather[0].description,
       icon: data.weather[0].icon,
       wind: Math.round(data.wind?.speed || 0),
-      precipitation: data.pop !== undefined ? Math.round(data.pop * 100) : null, // Probability of precipitation (0-100%)
+      precipitation: precipitation, // Always return a number (0-100)
       date: new Date(data.dt * 1000),
     };
+    
+    console.log("Formatted weather data:", formattedData);
     return formattedData;
   } catch (error) {
     console.error("Error formatting weather data:", error);
