@@ -716,13 +716,19 @@ const NotePage = () => {
     ) {
       currentSection = currentRouteDay;
     }
+    
+    // Track the current opacity state based on dates
+    let currentOpacity = 1;
 
     while ((match = combinedRegex.exec(content)) !== null) {
       // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
         const textBefore = content.substring(lastIndex, match.index);
         parts.push(
-          <span key={`text-${lastIndex}`} style={{ whiteSpace: "pre-wrap" }}>
+          <span 
+            key={`text-${lastIndex}`} 
+            style={{ whiteSpace: "pre-wrap", opacity: currentOpacity }}
+          >
             {textBefore}
           </span>
         );
@@ -733,6 +739,67 @@ const NotePage = () => {
       // Handle date mentions - use this to determine current section
       if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
+        
+        // Check if the date is in the past
+        try {
+          // Parse the date value - handle both MM/DD/YYYY and DD/MM/YYYY formats
+          let dateObj;
+          if (dateValue.includes('/')) {
+            const [first, second, year] = dateValue.split('/');
+            dateObj = new Date(`${year}-${second}-${first}`);
+          } else {
+            dateObj = new Date(dateValue);
+          }
+          
+          // Update current opacity based on date
+          const today = new Date();
+          today.setHours(0, 0, 0, 0); // Reset time portion for date-only comparison
+          
+          const isPast = !isNaN(dateObj.getTime()) && dateObj < today;
+          if (isPast) {
+            currentOpacity = 0.6;
+          } else {
+            currentOpacity = 1;
+          }
+          
+        } catch (e) {
+          // If parsing fails, assume it's not a past date
+          console.error("Date parsing error:", e);
+        }
+        
+        // Format the date for display in DD/MM/YYYY format
+        const formattedDate = (() => {
+          try {
+            // Parse the date value
+            let parsedDate;
+            if (dateValue.includes('/')) {
+              const [first, second, year] = dateValue.split('/');
+              // Try to intelligently determine the format
+              if (parseInt(first) > 12) {
+                // Already in DD/MM/YYYY format
+                return dateValue;
+              } else {
+                // Convert from MM/DD/YYYY to DD/MM/YYYY
+                parsedDate = new Date(`${year}-${second}-${first}`);
+              }
+            } else {
+              parsedDate = new Date(dateValue);
+            }
+        
+            // Format as DD/MM/YYYY
+            if (!isNaN(parsedDate.getTime())) {
+              const day = parsedDate.getDate().toString().padStart(2, '0');
+              const month = (parsedDate.getMonth() + 1).toString().padStart(2, '0');
+              const year = parsedDate.getFullYear();
+              return `${day}/${month}/${year}`;
+            }
+            return dateValue; // If parsing fails, return original
+          } catch (e) {
+            console.error("Date formatting error:", e);
+            return dateValue; // If error, return original
+          }
+        })();
+        
         parts.push(
           <span
             key={`date-${match.index}`}
@@ -741,6 +808,7 @@ const NotePage = () => {
                 ? "ring-2 ring-orange-400 dark:ring-orange-500"
                 : ""
             }`}
+            style={{ opacity: currentOpacity }}
           >
             <svg 
               xmlns="http://www.w3.org/2000/svg" 
@@ -756,7 +824,7 @@ const NotePage = () => {
                 d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" 
               />
             </svg>
-            {dateValue}
+            {formattedDate}
           </span>
         );
 
@@ -783,6 +851,7 @@ const NotePage = () => {
           <span
             key={`loc-${match.index}`}
             className="inline-flex items-center bg-blue-100 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400 font-medium px-2 py-1 rounded mx-1 my-0.5 cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-800/30"
+            style={{ opacity: currentOpacity }}
             onClick={() => {
               handleLocationClick({
                 locationName: displayName,
@@ -840,6 +909,7 @@ const NotePage = () => {
                 <span
                   key={`route-${match.index}`}
                   className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
+                  style={{ opacity: currentOpacity }}
                 >
                   <svg 
                     xmlns="http://www.w3.org/2000/svg" 
@@ -872,6 +942,7 @@ const NotePage = () => {
           <span
             key={`time-${match.index}`}
             className="inline-flex items-center bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
+            style={{ opacity: currentOpacity }}
           >
             <svg 
               xmlns="http://www.w3.org/2000/svg" 
@@ -902,6 +973,7 @@ const NotePage = () => {
             <span
               key={`time-container-${match.index}`}
               className="inline-flex items-center flex-wrap gap-1 my-1"
+              style={{ opacity: currentOpacity }}
             >
               {timeElement}
               <span className="inline-flex items-center bg-zinc-200 text-zinc-700 dark:bg-zinc-900/20 dark:text-zinc-400 font-medium px-2 py-1 rounded mx-1 my-0.5">
@@ -987,7 +1059,10 @@ const NotePage = () => {
     if (lastIndex < content.length) {
       const textAfter = content.substring(lastIndex);
       parts.push(
-        <span key={`text-${lastIndex}`} style={{ whiteSpace: "pre-wrap" }}>
+        <span 
+          key={`text-${lastIndex}`} 
+          style={{ whiteSpace: "pre-wrap", opacity: currentOpacity }}
+        >
           {textAfter}
         </span>
       );
@@ -1015,34 +1090,44 @@ const NotePage = () => {
 
   const handleDateSelect = (selectedDate) => {
     if (!textareaRef.current) return;
-
+  
     // Extract the text from the current line up to the cursor
     const textBeforeCursor = content.substring(0, cursorPosition);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
-
+  
     const exclamationIndex = currentLine.lastIndexOf("!");
     if (exclamationIndex === -1) return;
-
+  
     // Get the absolute position of ! in the content
     const absoluteExclamationPosition = currentLineStart + exclamationIndex;
-
+  
+    // Format the date in DD/MM/YYYY format if it's a Date object
+    let formattedDate = selectedDate;
+    if (selectedDate instanceof Date) {
+      const day = selectedDate.getDate().toString().padStart(2, '0');
+      const month = (selectedDate.getMonth() + 1).toString().padStart(2, '0');
+      const year = selectedDate.getFullYear();
+      formattedDate = `${day}/${month}/${year}`;
+    }
+  
     // Create the date value
     const beforeText = content.substring(0, absoluteExclamationPosition);
     const afterText = content.substring(cursorPosition);
-    const newContent = `${beforeText}!date{${selectedDate}}${afterText}`;
-
+    const newContent = `${beforeText}!date{${formattedDate}}${afterText}`;
+  
     setContent(newContent);
     setShowDatePicker(false);
-
+  
     // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
       const newCursorPos =
-        absoluteExclamationPosition + `!date{${selectedDate}}`.length;
+        absoluteExclamationPosition + `!date{${formattedDate}}`.length;
       textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
     }, 10);
   };
+  
 
   const handleTimeSelect = (selectedTime) => {
     if (!textareaRef.current) return;
