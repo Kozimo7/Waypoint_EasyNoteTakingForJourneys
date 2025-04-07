@@ -23,7 +23,7 @@ const MONTHS = [
   "December",
 ];
 
-const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWeatherForTimeLocation }) => {
+const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) => {
   const [weatherData, setWeatherData] = useState({});
   const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   
@@ -34,10 +34,10 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWe
     if (isOpen && dateInfo && dateInfo.times && dateInfo.times.length > 0 && 
         dateInfo.locations && dateInfo.locations.length > 0) {
       
-      // Try to use existing data first before fetching new data
+      // Use existing data from fullWeatherResults first before fetching
       fetchModalWeatherData();
     }
-  }, [isOpen, dateInfo, notePageWeatherData]);
+  }, [isOpen, dateInfo, fullWeatherResults]);
 
   // Function to fetch or reuse weather data
   const fetchModalWeatherData = async () => {
@@ -45,99 +45,35 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWe
     
     const times = dateInfo.times || [];
     const locations = dateInfo.locations || [];
+
+    console.log("Using weather data for times:", times, "and locations:", locations);
     
     if (times.length === 0 || locations.length === 0) {
       setIsLoadingWeather(false);
       return;
     }
     
-    // Create pairs of time and location
-    const timeLocationPairs = [];
-    
-    times.forEach((time) => {
-      // First, try to find if we already have weather data for any time-location pair in NotePage
-      let weatherFound = false;
-      
-      if (notePageWeatherData) {
-        // Check if any existing weather data matches this time
-        Object.entries(notePageWeatherData).forEach(([data]) => {
-          if (data.time === time && locations.includes(data.location?.name)) {
-            // We found matching weather data in the NotePage
-            timeLocationPairs.push({
-              time,
-              location: data.location?.name,
-              weatherData: data.weather
-            });
-            weatherFound = true;
-          }
-        });
-      }
-      
-      // If no existing weather data was found, create a pair for later fetching
-      if (!weatherFound) {
-        // Find the closest location using the same proximity heuristic
-        let closestLocation = null;
-        let minDistance = Infinity;
-        
-        const timeIndex = times.indexOf(time);
-        
-        locations.forEach((location, locIndex) => {
-          const distance = Math.abs(timeIndex - locIndex);
-          
-          if (distance < minDistance) {
-            minDistance = distance;
-            closestLocation = location;
-          }
-        });
-        
-        if (closestLocation) {
-          timeLocationPairs.push({
-            time,
-            location: closestLocation,
-            needsFetch: true,
-            timeContext: `${dateInfo.dateString} ${time}`
-          });
-        }
-      }
-    });
-    
-    // Filter out pairs that need fetching
-    const pairsToFetch = timeLocationPairs.filter(pair => pair.needsFetch);
-    
-    // Create a result object from pairs with pre-existing data
+    // Create result object to store weather data
     const weatherResults = {};
-    timeLocationPairs.filter(pair => !pair.needsFetch).forEach(pair => {
-      weatherResults[pair.time] = {
-        weather: pair.weatherData,
-        location: pair.location
-      };
-    });
     
-    // Fetch weather for the remaining pairs
-    if (pairsToFetch.length > 0 && fetchWeatherForTimeLocation) {
-      await Promise.all(pairsToFetch.map(async (pair) => {
-        try {
-          const weather = await fetchWeatherForTimeLocation(
-            { name: pair.location },
-            pair.timeContext
-          );
-          
-          weatherResults[pair.time] = {
-            weather,
-            location: pair.location
-          };
-        } catch (error) {
-          console.error(`Error fetching weather for ${pair.location} at ${pair.time}:`, error);
-          weatherResults[pair.time] = {
-            weather: {
-              error: true,
-              message: error.message || "Failed to fetch weather",
-              icon: "50d",
-            },
-            location: pair.location
-          };
+    // First check if we can find matches in fullWeatherResults
+    if (fullWeatherResults && fullWeatherResults.length > 0) {
+      times.forEach((time) => {
+        // Try to find this time in fullWeatherResults
+        for (const result of fullWeatherResults) {
+          // Check if this result is for the current time
+          if (result.time === time) {
+            // Check if the location is one we're interested in
+            if (locations.includes(result.location.name)) {
+              weatherResults[time] = {
+                weather: result.weather,
+                location: result.location.name
+              };
+              break; // Found a match, no need to continue searching
+            }
+          }
         }
-      }));
+      });
     }
     
     setWeatherData(weatherResults);
@@ -404,7 +340,14 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWe
   );
 };
 
-const CalendarView = ({ content, weatherData: notePageWeatherData, fetchWeatherForTimeLocation }) => {
+const CalendarView = ({ content, fullWeatherResults = []}) => {
+  // You can log it to verify it's working
+  useEffect(() => {
+    if (fullWeatherResults.length > 0) {
+      console.log("Full weather results received in CalendarView:", fullWeatherResults);
+    }
+  }, [fullWeatherResults]);
+  
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [dateEntries, setDateEntries] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
@@ -776,8 +719,7 @@ const CalendarView = ({ content, weatherData: notePageWeatherData, fetchWeatherF
             contexts: [],
           }
         }
-        notePageWeatherData={notePageWeatherData}
-        fetchWeatherForTimeLocation={fetchWeatherForTimeLocation}
+        fullWeatherResults={fullWeatherResults}
       />
     </>
   );

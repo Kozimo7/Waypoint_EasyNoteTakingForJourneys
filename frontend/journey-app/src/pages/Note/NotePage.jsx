@@ -77,6 +77,8 @@ const NotePage = () => {
   const [weatherData, setWeatherData] = useState({});
   const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   const [showWeather, setShowWeather] = useState(false);
+  // Add this state variable near your other state declarations
+const [fullWeatherResults, setFullWeatherResults] = useState([]);
 
   useEffect(() => {
     getUserInfo();
@@ -1313,6 +1315,10 @@ const NotePage = () => {
 
     const weatherResults = await Promise.all(weatherPromises);
 
+    setFullWeatherResults(weatherResults);
+
+    console.log("Weather results:", weatherResults);
+
     // Convert to object with position-based keys for easy lookup
     const weatherDataMap = {};
     weatherResults.forEach((result) => {
@@ -1361,20 +1367,6 @@ const NotePage = () => {
     });
 
     return closestDate;
-  };
-
-  // In the NotePage component, create a utility function for fetching weather
-  const fetchWeatherForTimeLocation = async (location, timeContext) => {
-    try {
-      return await getWeatherForecast(location, timeContext);
-    } catch (error) {
-      console.error(`Error fetching weather for ${location?.name || location} at ${timeContext}:`, error);
-      return {
-        error: true,
-        message: error.message || "Failed to fetch weather",
-        icon: "50d",
-      };
-    }
   };
 
   return (
@@ -1655,7 +1647,7 @@ const NotePage = () => {
                   <CalendarView 
                     content={content} 
                     weatherData={weatherData} 
-                    fetchWeatherForTimeLocation={fetchWeatherForTimeLocation} 
+                    fullWeatherResults={fullWeatherResults}
                   />
                 </div>
               )}
