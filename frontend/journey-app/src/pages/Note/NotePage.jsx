@@ -757,7 +757,7 @@ const NotePage = () => {
           
           const isPast = !isNaN(dateObj.getTime()) && dateObj < today;
           if (isPast) {
-            currentOpacity = 0.6;
+            currentOpacity = 0.7;
           } else {
             currentOpacity = 1;
           }

@@ -60,7 +60,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, notePageWeatherData, fetchWe
       
       if (notePageWeatherData) {
         // Check if any existing weather data matches this time
-        Object.entries(notePageWeatherData).forEach(([position, data]) => {
+        Object.entries(notePageWeatherData).forEach(([data]) => {
           if (data.time === time && locations.includes(data.location?.name)) {
             // We found matching weather data in the NotePage
             timeLocationPairs.push({
