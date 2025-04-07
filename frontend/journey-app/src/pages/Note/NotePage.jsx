@@ -78,7 +78,7 @@ const NotePage = () => {
   const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   const [showWeather, setShowWeather] = useState(false);
   // Add this state variable near your other state declarations
-const [fullWeatherResults, setFullWeatherResults] = useState([]);
+  const [fullWeatherResults, setFullWeatherResults] = useState([]);
 
   useEffect(() => {
     getUserInfo();
@@ -718,7 +718,7 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
     ) {
       currentSection = currentRouteDay;
     }
-    
+
     // Track the current opacity state based on dates
     let currentOpacity = 1;
 
@@ -727,8 +727,8 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
       if (match.index > lastIndex) {
         const textBefore = content.substring(lastIndex, match.index);
         parts.push(
-          <span 
-            key={`text-${lastIndex}`} 
+          <span
+            key={`text-${lastIndex}`}
             style={{ whiteSpace: "pre-wrap", opacity: currentOpacity }}
           >
             {textBefore}
@@ -741,41 +741,40 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
       // Handle date mentions - use this to determine current section
       if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
-        
+
         // Check if the date is in the past
         try {
           // Parse the date value - handle both MM/DD/YYYY and DD/MM/YYYY formats
           let dateObj;
-          if (dateValue.includes('/')) {
-            const [first, second, year] = dateValue.split('/');
+          if (dateValue.includes("/")) {
+            const [first, second, year] = dateValue.split("/");
             dateObj = new Date(`${year}-${second}-${first}`);
           } else {
             dateObj = new Date(dateValue);
           }
-          
+
           // Update current opacity based on date
           const today = new Date();
           today.setHours(0, 0, 0, 0); // Reset time portion for date-only comparison
-          
+
           const isPast = !isNaN(dateObj.getTime()) && dateObj < today;
           if (isPast) {
             currentOpacity = 0.7;
           } else {
             currentOpacity = 1;
           }
-          
         } catch (e) {
           // If parsing fails, assume it's not a past date
           console.error("Date parsing error:", e);
         }
-        
+
         // Format the date for display in DD/MM/YYYY format
         const formattedDate = (() => {
           try {
             // Parse the date value
             let parsedDate;
-            if (dateValue.includes('/')) {
-              const [first, second, year] = dateValue.split('/');
+            if (dateValue.includes("/")) {
+              const [first, second, year] = dateValue.split("/");
               // Try to intelligently determine the format
               if (parseInt(first) > 12) {
                 // Already in DD/MM/YYYY format
@@ -787,11 +786,13 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
             } else {
               parsedDate = new Date(dateValue);
             }
-        
+
             // Format as DD/MM/YYYY
             if (!isNaN(parsedDate.getTime())) {
-              const day = parsedDate.getDate().toString().padStart(2, '0');
-              const month = (parsedDate.getMonth() + 1).toString().padStart(2, '0');
+              const day = parsedDate.getDate().toString().padStart(2, "0");
+              const month = (parsedDate.getMonth() + 1)
+                .toString()
+                .padStart(2, "0");
               const year = parsedDate.getFullYear();
               return `${day}/${month}/${year}`;
             }
@@ -801,7 +802,7 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
             return dateValue; // If error, return original
           }
         })();
-        
+
         parts.push(
           <span
             key={`date-${match.index}`}
@@ -812,18 +813,18 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
             }`}
             style={{ opacity: currentOpacity }}
           >
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
               className="h-4 w-4 mr-1.5"
-              fill="none" 
-              viewBox="0 0 24 24" 
+              fill="none"
+              viewBox="0 0 24 24"
               stroke="currentColor"
             >
-              <path 
-                strokeLinecap="round" 
-                strokeLinejoin="round" 
-                strokeWidth={2} 
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" 
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
               />
             </svg>
             {formattedDate}
@@ -913,18 +914,18 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
                   className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
                   style={{ opacity: currentOpacity }}
                 >
-                  <svg 
-                    xmlns="http://www.w3.org/2000/svg" 
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
                     className="h-4 w-4 mr-1.5"
-                    fill="none" 
-                    viewBox="0 0 24 24" 
+                    fill="none"
+                    viewBox="0 0 24 24"
                     stroke="currentColor"
                   >
-                    <path 
-                      strokeLinecap="round" 
-                      strokeLinejoin="round" 
-                      strokeWidth={2} 
-                      d="M17 8l4 4m0 0l-4 4m4-4H3" 
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M17 8l4 4m0 0l-4 4m4-4H3"
                     />
                   </svg>
                   {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
@@ -946,18 +947,18 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
             className="inline-flex items-center bg-red-100 text-red-700 dark:bg-red-900/20 dark:text-red-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
             style={{ opacity: currentOpacity }}
           >
-            <svg 
-              xmlns="http://www.w3.org/2000/svg" 
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
               className="h-4 w-4 mr-1.5"
-              fill="none" 
-              viewBox="0 0 24 24" 
+              fill="none"
+              viewBox="0 0 24 24"
               stroke="currentColor"
             >
-              <path 
-                strokeLinecap="round" 
-                strokeLinejoin="round" 
-                strokeWidth={2} 
-                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" 
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
             {timeValue}
@@ -1008,38 +1009,36 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
                     </span>
                     {/* Always display precipitation indicator, even if null (show as 0%) */}
                     <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
-                      <svg 
-                        xmlns="http://www.w3.org/2000/svg" 
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
                         className="h-3 w-3 mr-0.5"
                         viewBox="0 0 20 20"
                         fill="currentColor"
                       >
-                        <path 
-                          d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z"
-                        />
+                        <path d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z" />
                       </svg>
-                      {data.precipitation !== undefined && data.precipitation !== null ? 
-                        `${data.precipitation}%` : 
-                        "0%"
-                      }
+                      {data.precipitation !== undefined &&
+                      data.precipitation !== null
+                        ? `${data.precipitation}%`
+                        : "0%"}
                     </span>
                     {data.note && (
                       <span
                         className="text-xs text-zinc-500 ml-1 cursor-help"
                         title={data.note}
                       >
-                        <svg 
-                          xmlns="http://www.w3.org/2000/svg" 
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
                           className="h-3 w-3"
-                          fill="none" 
-                          viewBox="0 0 24 24" 
+                          fill="none"
+                          viewBox="0 0 24 24"
                           stroke="currentColor"
                         >
-                          <path 
-                            strokeLinecap="round" 
-                            strokeLinejoin="round" 
-                            strokeWidth={2} 
-                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                           />
                         </svg>
                       </span>
@@ -1061,8 +1060,8 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
     if (lastIndex < content.length) {
       const textAfter = content.substring(lastIndex);
       parts.push(
-        <span 
-          key={`text-${lastIndex}`} 
+        <span
+          key={`text-${lastIndex}`}
           style={{ whiteSpace: "pre-wrap", opacity: currentOpacity }}
         >
           {textAfter}
@@ -1092,35 +1091,35 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
 
   const handleDateSelect = (selectedDate) => {
     if (!textareaRef.current) return;
-  
+
     // Extract the text from the current line up to the cursor
     const textBeforeCursor = content.substring(0, cursorPosition);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
-  
+
     const exclamationIndex = currentLine.lastIndexOf("!");
     if (exclamationIndex === -1) return;
-  
+
     // Get the absolute position of ! in the content
     const absoluteExclamationPosition = currentLineStart + exclamationIndex;
-  
+
     // Format the date in DD/MM/YYYY format if it's a Date object
     let formattedDate = selectedDate;
     if (selectedDate instanceof Date) {
-      const day = selectedDate.getDate().toString().padStart(2, '0');
-      const month = (selectedDate.getMonth() + 1).toString().padStart(2, '0');
+      const day = selectedDate.getDate().toString().padStart(2, "0");
+      const month = (selectedDate.getMonth() + 1).toString().padStart(2, "0");
       const year = selectedDate.getFullYear();
       formattedDate = `${day}/${month}/${year}`;
     }
-  
+
     // Create the date value
     const beforeText = content.substring(0, absoluteExclamationPosition);
     const afterText = content.substring(cursorPosition);
     const newContent = `${beforeText}!date{${formattedDate}}${afterText}`;
-  
+
     setContent(newContent);
     setShowDatePicker(false);
-  
+
     // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
@@ -1129,7 +1128,6 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
       textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
     }, 10);
   };
-  
 
   const handleTimeSelect = (selectedTime) => {
     if (!textareaRef.current) return;
@@ -1418,6 +1416,38 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
                     <label className="input-label">CONTENT</label>
 
                     <div className="flex gap-2">
+                      {/* Weather forecast button - only show when map view is active */}
+                      {activeTab === "map" && (
+                        <button
+                          onClick={fetchAllWeatherData}
+                          disabled={isLoadingWeather}
+                          className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                            showWeather
+                              ? "bg-blue-500 text-white"
+                              : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                          }`}
+                        >
+                          {isLoadingWeather ? (
+                            <>
+                              <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-1"></span>
+                              Loading...
+                            </>
+                          ) : (
+                            <>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-4 w-4"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                              >
+                                <path d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" />
+                              </svg>
+                              {showWeather ? "Hide Weather" : "Show Weather"}
+                            </>
+                          )}
+                        </button>
+                      )}
+
                       {/* Edit/Preview button */}
                       <button
                         onClick={() => {
@@ -1434,36 +1464,6 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
                         }`}
                       >
                         {showPreview ? "Edit Mode" : "Preview Mode"}
-                      </button>
-
-                      {/* Weather forecast button */}
-                      <button
-                        onClick={fetchAllWeatherData}
-                        disabled={isLoadingWeather}
-                        className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
-                          showWeather
-                            ? "bg-blue-500 text-white"
-                            : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
-                        }`}
-                      >
-                        {isLoadingWeather ? (
-                          <>
-                            <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-1"></span>
-                            Loading...
-                          </>
-                        ) : (
-                          <>
-                            <svg
-                              xmlns="http://www.w3.org/2000/svg"
-                              className="h-4 w-4"
-                              viewBox="0 0 20 20"
-                              fill="currentColor"
-                            >
-                              <path d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" />
-                            </svg>
-                            {showWeather ? "Hide Weather" : "Show Weather"}
-                          </>
-                        )}
                       </button>
                     </div>
                   </div>
@@ -1485,7 +1485,11 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
                           placeholder="Write your note content here... Use @ for locations, ! for dates, and # for times"
                           value={content}
                           onChange={handleContentChange}
-                          style={{ minHeight: "250px", maxHeight: "650px", resize: "none" }}
+                          style={{
+                            minHeight: "250px",
+                            maxHeight: "650px",
+                            resize: "none",
+                          }}
                         />
 
                         {/* Location suggestions dropdown positioned below cursor line */}
@@ -1644,9 +1648,9 @@ const [fullWeatherResults, setFullWeatherResults] = useState([]);
               )}
               {activeTab === "calendar" && (
                 <div className="h-[calc(100vh-180px)]">
-                  <CalendarView 
-                    content={content} 
-                    weatherData={weatherData} 
+                  <CalendarView
+                    content={content}
+                    weatherData={weatherData}
                     fullWeatherResults={fullWeatherResults}
                   />
                 </div>

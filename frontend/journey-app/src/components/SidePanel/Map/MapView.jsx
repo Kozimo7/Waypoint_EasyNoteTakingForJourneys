@@ -187,7 +187,7 @@ export const MapView = forwardRef(
             : null;
 
           return {
-            name: location.name || location.locationName,
+            name: location.locationName || location.name,
             locationName: location.locationName,
             address: location.address || location.formatted_address,
             coordinates: coordinates,
@@ -1023,6 +1023,33 @@ export const MapView = forwardRef(
       }
     }, [showAllLocations, locations, days, currentDayIndex, fitMapBounds]);
 
+    // Add this effect to automatically set showAllLocations when days contain multiple locations
+    useEffect(() => {
+      if (days.length > 1) {
+        // Check if we have locations across multiple days
+        let daysWithLocations = 0;
+
+        days.forEach((day) => {
+          // Count only days that actually have locations that match with our geocoded locations
+          const hasMatchingLocations = day.locations?.some((locationName) =>
+            locations.some(
+              (loc) =>
+                loc.name === locationName || loc.locationName === locationName
+            )
+          );
+
+          if (hasMatchingLocations) {
+            daysWithLocations++;
+          }
+        });
+
+        // If we have locations across multiple days, show all locations automatically
+        if (daysWithLocations > 1) {
+          setShowAllLocations(true);
+        }
+      }
+    }, [days, locations]);
+
     if (loadError)
       return (
         <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
@@ -1382,7 +1409,26 @@ export const MapView = forwardRef(
               <div className="flex justify-between items-center">
                 <div className="">
                   <h3 className="font-medium text-sm dark:text-white py-3">
-                    Mentioned Locations ({locations.length})
+                    Mentioned Locations (
+                    {showAllLocations
+                      ? locations.length
+                      : days[currentDayIndex]
+                      ? (() => {
+                          const dayLocationNames =
+                            days[currentDayIndex].locations || [];
+                          const filteredLocations = dayLocationNames.filter(
+                            (locationName) =>
+                              locations.some(
+                                (loc) =>
+                                  loc.name === locationName ||
+                                  loc.locationName === locationName
+                              )
+                          );
+                          // Create a set for unique location names
+                          return new Set(filteredLocations).size;
+                        })()
+                      : locations.length}
+                    )
                   </h3>
                   {days.length > 1 && (
                     <button
