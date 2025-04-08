@@ -143,7 +143,7 @@ const MapPage = () => {
           {notesWithLocations.length > 0 && (
             <div className="absolute top-6 left-6 bg-white dark:bg-slate-700 shadow-lg rounded-lg p-3 z-10">
               <p className="text-sm font-medium text-slate-700 dark:text-white">
-                {notesWithLocations.length} {notesWithLocations.length === 1 ? 'location' : 'locations'} from your notes
+                {notesWithLocations.length} notes
               </p>
             </div>
           )}
