@@ -13,6 +13,7 @@ import {
   InfoWindow,
   DirectionsRenderer,
   Polyline,
+  InfoBox,
 } from "@react-google-maps/api";
 import { MdDirections } from "react-icons/md";
 
@@ -128,7 +129,16 @@ const getDayMarkerColor = (dayName, index = 0) => {
 };
 
 export const MapView = forwardRef(
-  ({ content, onLocationClick, onRouteChange }, ref) => {
+  ({
+    content,
+    onLocationClick,
+    onRouteChange,
+    fullMapMode = false,
+    notes = [],
+    onNoteClick,
+    showCustomMarkers = false,
+    hideLocationsList = false 
+  }, ref) => {
     const [locations, setLocations] = useState([]);
     const [selectedMarker, setSelectedMarker] = useState(null);
     const mapRef = useRef(null);
@@ -147,6 +157,7 @@ export const MapView = forwardRef(
     const [stableRouteData, setStableRouteData] = useState(null);
     const [stableMultipleRouteData, setStableMultipleRouteData] = useState([]);
     const [showAllLocations, setShowAllLocations] = useState(false);
+    const [noteMarkers, setNoteMarkers] = useState([]);
 
     // Expose methods to parent components
     useImperativeHandle(ref, () => ({
@@ -1050,6 +1061,78 @@ export const MapView = forwardRef(
       }
     }, [days, locations]);
 
+    useEffect(() => {
+      if (fullMapMode && notes.length > 0 && mapReady) {
+        processNoteLocations();
+      }
+    }, [fullMapMode, notes, mapReady]);
+
+    const processNoteLocations = async () => {
+      if (!window.google || !mapRef.current) return;
+
+      const placesService = new window.google.maps.places.PlacesService(
+        mapRef.current
+      );
+      const processedMarkers = [];
+
+      for (const note of notes) {
+        if (!note.locations || note.locations.length === 0) continue;
+
+        // Use first location from each note
+        const location = note.locations[0];
+
+        // Get geocoding data
+        try {
+          const result = await new Promise((resolve) => {
+            placesService.findPlaceFromQuery(
+              {
+                query: location.locationName,
+                fields: ["geometry", "name", "formatted_address"],
+              },
+              (results, status) => {
+                if (
+                  status === window.google.maps.places.PlacesServiceStatus.OK &&
+                  results &&
+                  results.length > 0
+                ) {
+                  resolve(results[0]);
+                } else {
+                  resolve(null);
+                }
+              }
+            );
+          });
+
+          if (result) {
+            processedMarkers.push({
+              noteId: note._id,
+              title: note.title,
+              content: note.content,
+              locationName: location.locationName,
+              position: {
+                lat: result.geometry.location.lat(),
+                lng: result.geometry.location.lng(),
+              },
+              address: result.formatted_address,
+            });
+          }
+        } catch (error) {
+          console.error("Error geocoding note location:", error);
+        }
+      }
+
+      setNoteMarkers(processedMarkers);
+
+      // Fit map bounds if we have markers
+      if (processedMarkers.length > 0) {
+        const bounds = new window.google.maps.LatLngBounds();
+        processedMarkers.forEach((marker) => {
+          bounds.extend(marker.position);
+        });
+        mapRef.current.fitBounds(bounds);
+      }
+    };
+
     if (loadError)
       return (
         <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
@@ -1399,11 +1482,40 @@ export const MapView = forwardRef(
                 ))}
               </>
             )}
+
+            {showCustomMarkers &&
+              noteMarkers.map((marker, index) => (
+                <InfoBox
+                  key={`note-marker-${marker.noteId}-${index}`}
+                  position={marker.position}
+                  options={{
+                    closeBoxURL: "",
+                    enableEventPropagation: true,
+                    pixelOffset: new window.google.maps.Size(-75, -45),
+                    boxStyle: {
+                      width: "150px",
+                    },
+                  }}
+                >
+                  <div
+                    onClick={() => onNoteClick(marker.noteId)}
+                    className="bg-white dark:bg-slate-800 shadow-md rounded-md p-2 cursor-pointer 
+                  border-l-4 border-primary hover:shadow-lg transition-shadow"
+                  >
+                    <h4 className="text-xs font-medium text-slate-800 dark:text-white truncate">
+                      {marker.title}
+                    </h4>
+                    <p className="text-xxs text-slate-500 dark:text-slate-400 truncate">
+                      {marker.locationName}
+                    </p>
+                  </div>
+                </InfoBox>
+              ))}
           </GoogleMap>
         </div>
 
-        {/* Location list below map for quick access */}
-        {locations.length > 0 ? (
+        {/* Only render locations list if hideLocationsList is false */}
+        {!hideLocationsList && locations.length > 0 && (
           <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
             <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex flex-col gap-2">
               <div className="flex justify-between items-center">
@@ -1528,7 +1640,7 @@ export const MapView = forwardRef(
                               viewBox="0 0 24 24"
                               fill="currentColor"
                             >
-                              <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                              <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
                             </svg>
                             Transit
                           </button>
@@ -1582,7 +1694,7 @@ export const MapView = forwardRef(
                                       viewBox="0 0 24 24"
                                       fill="currentColor"
                                     >
-                                      <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                                      <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
                                     </svg>
                                   ) : (
                                     <svg
@@ -1657,7 +1769,7 @@ export const MapView = forwardRef(
                           viewBox="0 0 24 24"
                           fill="currentColor"
                         >
-                          <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z" />
+                          <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
                         </svg>
                       ) : (
                         <svg
@@ -1836,11 +1948,13 @@ export const MapView = forwardRef(
                   ))}
             </ul>
           </div>
-        ) : content ? (
+        )}
+
+        {!hideLocationsList && content && locations.length === 0 && (
           <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg p-4 text-center text-slate-500 dark:text-slate-400">
             No locations mentioned in your note. Type @ to add locations.
           </div>
-        ) : null}
+        )}
       </div>
     );
   }
