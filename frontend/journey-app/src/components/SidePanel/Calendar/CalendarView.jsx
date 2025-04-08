@@ -6,6 +6,7 @@ import {
   MdAccessTime,
   MdClose,
 } from "react-icons/md";
+import { isWithinBusinessHours } from "../../../utils/timeUtils";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
@@ -161,100 +162,126 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
                 <MdAccessTime className="mr-1" /> Times
               </h3>
               <ul className="space-y-3 pl-2">
-                {dateInfo.times.map((time, idx) => (
-                  <li
-                    key={idx}
-                    className="text-sm"
-                  >
-                    <div className="flex items-center">
-                      <span className="h-2 w-2 rounded-full bg-red-500 mr-2"></span>
-                      <span className="text-slate-600 dark:text-slate-400">{time}</span>
-                    </div>
-                    
-                    {/* Weather data for this time */}
-                    {weatherData[time] && (
-                      <div className="ml-4 mt-1">
-                        <span className="inline-flex items-center bg-zinc-200 text-zinc-700 dark:bg-zinc-900/20 dark:text-zinc-400 font-medium px-2 py-1 rounded my-0.5 text-xs">
-                          {weatherData[time].weather.error ? (
-                            <span className="text-red-500 text-xs flex items-center gap-1">
-                              <svg
-                                xmlns="http://www.w3.org/2000/svg"
-                                className="h-4 w-4"
-                                viewBox="0 0 20 20"
-                                fill="currentColor"
-                              >
-                                <path
-                                  fillRule="evenodd"
-                                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
-                                  clipRule="evenodd"
-                                />
-                              </svg>
-                              {weatherData[time].weather.message || "Weather unavailable"}
-                            </span>
-                          ) : (
-                            <>
-                              <img
-                                src={`https://openweathermap.org/img/wn/${weatherData[time].weather.icon}.png`}
-                                alt={weatherData[time].weather.description}
-                                className="w-5 h-5 mr-1"
+                {dateInfo.times.map((time, idx) => {
+                  // Check if time is within business hours
+                  const isOpen = isWithinBusinessHours(time);
+                  
+                  return (
+                    <li
+                      key={idx}
+                      className="text-sm"
+                    >
+                      <div className="flex items-center flex-wrap">
+                        <div className="flex items-center">
+                          <span className="h-2 w-2 rounded-full bg-red-500 mr-2"></span>
+                          <span className="text-slate-600 dark:text-slate-400">{time}</span>
+                        </div>
+                        
+                        {/* Add warning if outside business hours */}
+                        {!isOpen && (
+                          <span className="ml-2 bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 text-xs px-2 py-0.5 rounded-full flex items-center">
+                            <svg 
+                              xmlns="http://www.w3.org/2000/svg" 
+                              className="h-3 w-3 mr-0.5" 
+                              viewBox="0 0 20 20" 
+                              fill="currentColor"
+                            >
+                              <path 
+                                fillRule="evenodd" 
+                                d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" 
+                                clipRule="evenodd" 
                               />
-                              {weatherData[time].weather.temp !== null ? `${weatherData[time].weather.temp}°C ` : ""}
-                              <span className="capitalize text-xs">
-                                {"-" + weatherData[time].weather.description}
-                              </span>
-                              <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
-                                <svg 
-                                  xmlns="http://www.w3.org/2000/svg" 
-                                  className="h-3 w-3 mr-0.5"
+                            </svg>
+                            The location is closed at this hour
+                          </span>
+                        )}
+                      </div>
+                      
+                      {/* Weather data for this time */}
+                      {weatherData[time] && (
+                        <div className="ml-4 mt-1">
+                          <span className="inline-flex items-center bg-zinc-200 text-zinc-700 dark:bg-zinc-900/20 dark:text-zinc-400 font-medium px-2 py-1 rounded my-0.5 text-xs">
+                            {weatherData[time].weather.error ? (
+                              <span className="text-red-500 text-xs flex items-center gap-1">
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  className="h-4 w-4"
                                   viewBox="0 0 20 20"
                                   fill="currentColor"
                                 >
-                                  <path 
-                                    d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z"
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
+                                    clipRule="evenodd"
                                   />
                                 </svg>
-                                {weatherData[time].weather.precipitation !== undefined && weatherData[time].weather.precipitation !== null ? 
-                                  `${weatherData[time].weather.precipitation}%` : 
-                                  "0%"
-                                }
+                                {weatherData[time].weather.message || "Weather unavailable"}
                               </span>
-                              {weatherData[time].weather.note && (
-                                <span
-                                  className="text-xs text-zinc-500 ml-1 cursor-help"
-                                  title={weatherData[time].weather.note}
-                                >
+                            ) : (
+                              <>
+                                <img
+                                  src={`https://openweathermap.org/img/wn/${weatherData[time].weather.icon}.png`}
+                                  alt={weatherData[time].weather.description}
+                                  className="w-5 h-5 mr-1"
+                                />
+                                {weatherData[time].weather.temp !== null ? `${weatherData[time].weather.temp}°C ` : ""}
+                                <span className="capitalize text-xs">
+                                  {"-" + weatherData[time].weather.description}
+                                </span>
+                                <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
                                   <svg 
                                     xmlns="http://www.w3.org/2000/svg" 
-                                    className="h-3 w-3"
-                                    fill="none" 
-                                    viewBox="0 0 24 24" 
-                                    stroke="currentColor"
+                                    className="h-3 w-3 mr-0.5"
+                                    viewBox="0 0 20 20"
+                                    fill="currentColor"
                                   >
                                     <path 
-                                      strokeLinecap="round" 
-                                      strokeLinejoin="round" 
-                                      strokeWidth={2} 
-                                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                                      d="M7 7V3H5v4H3l4 4 4-4H9V3H7v4z"
                                     />
                                   </svg>
+                                  {weatherData[time].weather.precipitation !== undefined && weatherData[time].weather.precipitation !== null ? 
+                                    `${weatherData[time].weather.precipitation}%` : 
+                                    "0%"
+                                  }
                                 </span>
-                              )}
-                            </>
-                          )}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 ml-2">
-                          {weatherData[time].location}
-                        </span>
-                      </div>
-                    )}
-                    {isLoadingWeather && !weatherData[time] && (
-                      <div className="ml-4 mt-1 flex items-center text-xs text-slate-500 dark:text-slate-400">
-                        <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-2"></span>
-                        Loading weather...
-                      </div>
-                    )}
-                  </li>
-                ))}
+                                {weatherData[time].weather.note && (
+                                  <span
+                                    className="text-xs text-zinc-500 ml-1 cursor-help"
+                                    title={weatherData[time].weather.note}
+                                  >
+                                    <svg 
+                                      xmlns="http://www.w3.org/2000/svg" 
+                                      className="h-3 w-3"
+                                      fill="none" 
+                                      viewBox="0 0 24 24" 
+                                      stroke="currentColor"
+                                    >
+                                      <path 
+                                        strokeLinecap="round" 
+                                        strokeLinejoin="round" 
+                                        strokeWidth={2} 
+                                        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" 
+                                      />
+                                    </svg>
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 ml-2">
+                            {weatherData[time].location}
+                          </span>
+                        </div>
+                      )}
+                      {isLoadingWeather && !weatherData[time] && (
+                        <div className="ml-4 mt-1 flex items-center text-xs text-slate-500 dark:text-slate-400">
+                          <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-2"></span>
+                          Loading weather...
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
