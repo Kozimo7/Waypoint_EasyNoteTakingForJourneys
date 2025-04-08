@@ -7,7 +7,7 @@ import WaypointLogo from "../../assets/images/waypoint.png";
 import { MdSort, MdMap, MdCalendarMonth } from "react-icons/md";
 import ReactDOM from "react-dom";
 
-const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSortChange }) => {
+const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSortChange, pageTitle }) => {
   const [searchQuery, setSearchQuery] = useState(searchValue || "");
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const navigate = useNavigate();
@@ -146,43 +146,56 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
         </Link>
       </div>
 
-      {/* Search bar section - with Map button on left and Calendar button on right when on Home page */}
+      {/* Center section with either page title or search functionality */}
       <div className="flex items-center justify-center gap-4">
-        {/* Map button (only on home page) */}
-        {isHomePage && (
-          <button
-            onClick={handleMapClick}
-            className="flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors"
-            title="View Map"
-          >
-            <MdMap className="text-lg" />
-            <span className="text-sm">Map</span>
-          </button>
-        )}
-        
-        <div className="w-full max-w-md">
-          {onSearchNotes && (
-            <SearchBar
-              value={searchQuery}
-              onChange={({ target }) => {
-                setSearchQuery(target.value);
-              }}
-              handleSearch={handleSearch}
-              onClearSearch={onClearSearch}
-            />
-          )}
-        </div>
-        
-        {/* Calendar button (only on home page) */}
-        {isHomePage && (
-          <button
-            onClick={handleCalendarClick}
-            className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors"
-            title="View Calendar"
-          >
-            <MdCalendarMonth className="text-lg" />
-            <span className="text-sm">Calendar</span>
-          </button>
+        {pageTitle ? (
+          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+            {pageTitle}
+          </h1>
+        ) : (
+          <div className="w-full grid grid-cols-3 gap-4">
+            {/* Map button (only on home page) */}
+            <div className="flex justify-end">
+              {isHomePage && (
+                <button
+                  onClick={handleMapClick}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors"
+                  title="View Map"
+                >
+                  <MdMap className="text-lg" />
+                  <span className="text-sm">Map</span>
+                </button>
+              )}
+            </div>
+            
+            {/* Search bar - centered */}
+            <div className="w-full">
+              {onSearchNotes && (
+                <SearchBar
+                  value={searchQuery}
+                  onChange={({ target }) => {
+                    setSearchQuery(target.value);
+                  }}
+                  handleSearch={handleSearch}
+                  onClearSearch={onClearSearch}
+                />
+              )}
+            </div>
+            
+            {/* Calendar button (only on home page) */}
+            <div className="flex justify-start">
+              {isHomePage && (
+                <button
+                  onClick={handleCalendarClick}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors"
+                  title="View Calendar"
+                >
+                  <MdCalendarMonth className="text-lg" />
+                  <span className="text-sm">Calendar</span>
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
 

@@ -39,7 +39,7 @@ const MapPage = () => {
   const getAllNotes = async () => {
     try {
       setIsLoading(true);
-      const response = await axiosInstance.get("/get-notes");
+      const response = await axiosInstance.get("/get-all-notes");
       if (response.data && response.data.notes) {
         setNotes(response.data.notes);
         // Select the first note by default if available
@@ -76,18 +76,14 @@ const MapPage = () => {
   };
 
   return (
-    <>
-      <Navbar userInfo={userInfo} />
+    <div className="flex flex-col h-screen">
+      <Navbar userInfo={userInfo} pageTitle="Travel Maps" />
 
-      <div className="container mx-auto px-4 py-6">
-        <h1 className="text-2xl font-bold text-slate-800 dark:text-white mb-6">
-          Travel Maps
-        </h1>
-
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+      <div className="flex-1 overflow-hidden p-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-full">
           {/* Notes sidebar */}
-          <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4">
-            <h2 className="font-semibold text-lg text-slate-700 dark:text-white mb-4">
+          <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4 overflow-hidden flex flex-col">
+            <h2 className="font-semibold text-lg text-slate-700 dark:text-white mb-3">
               My Notes
             </h2>
 
@@ -96,7 +92,7 @@ const MapPage = () => {
                 <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
               </div>
             ) : notes.length > 0 ? (
-              <ul className="space-y-2 max-h-[calc(100vh-220px)] overflow-y-auto">
+              <ul className="space-y-2 overflow-y-auto flex-1">
                 {notes.map((note) => (
                   <li
                     key={note._id}
@@ -124,8 +120,8 @@ const MapPage = () => {
           </div>
 
           {/* Map view */}
-          <div className="md:col-span-3 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4">
-            <div className="h-[calc(100vh-220px)]">
+          <div className="md:col-span-3 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4 flex flex-col h-full">
+            <div className="flex-1">
               {selectedNote ? (
                 <MapView content={selectedNote.content} />
               ) : (
@@ -152,7 +148,7 @@ const MapPage = () => {
           onClose={handleCloseToast}
         />
       </div>
-    </>
+    </div>
   );
 };
 
