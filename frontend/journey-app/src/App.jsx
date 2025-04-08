@@ -4,6 +4,8 @@ import Home from "./pages/Home/Home";
 import Login from "./pages/Login/Login";
 import SignUp from "./pages/SignUp/SignUp";
 import NotePage from "./pages/Note/NotePage";
+import MapPage from "./pages/Map/MapPage";
+import CalendarPage from "./pages/Calendar/CalendarPage";
 import { ThemeProvider } from "./context/ThemeContext";
 
 const routes = (
@@ -14,6 +16,8 @@ const routes = (
       <Route path="/note/:id" exact element={<NotePage />} />
       <Route path="/login" exact element={<Login />} />
       <Route path="/signup" exact element={<SignUp />} />
+      <Route path="/map" exact element={<MapPage />} />
+      <Route path="/calendar" exact element={<CalendarPage />} />
     </Routes>
   </Router>
 )

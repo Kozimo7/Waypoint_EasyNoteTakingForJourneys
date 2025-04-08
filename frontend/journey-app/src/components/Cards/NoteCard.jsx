@@ -143,7 +143,7 @@ const NoteCard = ({
           className={`text-xl icon-btn flex-shrink-0 ${
             isPinned
               ? "text-primary dark:text-primary"
-              : "text-slate-400 dark:text-slate-400"
+              : "text-slate-400/75 dark:text-slate-400"
           }`}
           onClick={onPinNote}
           data-ignore-card-click="true"
@@ -191,7 +191,7 @@ const NoteCard = ({
           <div className="relative">
             <MdColorLens
               ref={colorButtonRef}
-              className="text-xl icon-btn text-orange-300 hover:text-orange-600 dark:hover:text-orange-600 dark:text-orange-400"
+              className="text-xl icon-btn text-orange-500/85 hover:text-orange-600/85 dark:hover:text-orange-600 dark:text-orange-400"
               onClick={() => setShowColorPalette(!showColorPalette)}
               data-ignore-card-click="true"
             />
@@ -223,7 +223,7 @@ const NoteCard = ({
 
           {/* Delete button */}
           <MdDelete
-            className="text-xl icon-btn text-red-300 hover:text-red-600 dark:hover:text-red-600 dark:text-red-400"
+            className="text-xl icon-btn text-red-500/85 hover:text-red-700/85 dark:hover:text-red-600 dark:text-red-400"
             onClick={onDelete}
             data-ignore-card-click="true"
           />
