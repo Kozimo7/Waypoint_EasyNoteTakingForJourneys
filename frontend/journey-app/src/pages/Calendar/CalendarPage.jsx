@@ -161,6 +161,38 @@ const CalendarPage = () => {
     }
   };
 
+  // Parse a time string (e.g., "9:00 AM") into a Date object
+  const parseTime = (timeString, dateObj = new Date()) => {
+    try {
+      // Create a copy of the date object to avoid modifying the original
+      const date = new Date(dateObj);
+      
+      // Match format like "9:00 AM", "3:30 PM"
+      const match = timeString.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|AM|PM)/i);
+      if (match) {
+        let [_, hours, minutes, period] = match;
+        hours = parseInt(hours);
+        minutes = minutes ? parseInt(minutes) : 0;
+        period = period.toLowerCase();
+        
+        // Convert to 24-hour format
+        if (period === "pm" && hours < 12) {
+          hours += 12;
+        } else if (period === "am" && hours === 12) {
+          hours = 0;
+        }
+        
+        date.setHours(hours, minutes, 0, 0);
+        return date;
+      }
+      
+      return date; // Return the date with default time if parsing fails
+    } catch (e) {
+      console.error("Error parsing time:", e);
+      return dateObj; // Return the original date if there's an error
+    }
+  };
+
   // Extract dates from the note content
   const extractDatesFromContent = (content) => {
     if (!content) return [];
@@ -181,13 +213,51 @@ const CalendarPage = () => {
     return dates;
   };
 
+  // Extract times from the note content
+  const extractTimesFromContent = (content) => {
+    if (!content) return [];
+    
+    const timeRegex = /#time\{([^}]+)\}/g;
+    const matches = [...content.matchAll(timeRegex)];
+    
+    return matches.map(match => ({
+      value: match[1],
+      position: match.index
+    }));
+  };
+
+  // Extract locations from the note content
+  const extractLocationsFromContent = (content) => {
+    if (!content) return [];
+    
+    const locationRegex = /@location\{([^}]+)\}/g;
+    const matches = [...content.matchAll(locationRegex)];
+    
+    return matches.map(match => ({
+      value: match[1],
+      position: match.index
+    }));
+  };
+
+  // Find the closest date to a given position in the content
+  const findClosestDate = (position, dates) => {
+    // Find the most recent date before this position
+    const previousDates = dates.filter(date => date.position < position);
+    if (previousDates.length === 0) return null;
+    
+    // Sort by position and get the last one (closest previous date)
+    return previousDates.sort((a, b) => b.position - a.position)[0];
+  };
+
   // Creates calendar events from all notes
   const extractEventsFromNotes = (notesArray) => {
     const events = [];
     
     notesArray.forEach(note => {
-      // Extract all dates from the note content
+      // Extract all dates, times, and locations from the note content
       const extractedDates = extractDatesFromContent(note.content);
+      const extractedTimes = extractTimesFromContent(note.content);
+      const extractedLocations = extractLocationsFromContent(note.content);
       
       if (extractedDates.length === 0) {
         // If no dates in note, create a simple point event for today
@@ -195,7 +265,6 @@ const CalendarPage = () => {
           title: note.title,
           start: new Date(),
           allDay: true,
-          noteId: note._id,
           backgroundColor: getColorForNote(note),
           borderColor: getColorForNote(note),
           textColor: '#ffffff',
@@ -205,24 +274,79 @@ const CalendarPage = () => {
           }
         });
       } else if (extractedDates.length === 1) {
-        // If only one date, create a point event
-        events.push({
-          title: note.title,
-          start: extractedDates[0].date,
-          allDay: true,
-          backgroundColor: getColorForNote(note),
-          borderColor: getColorForNote(note),
-          textColor: '#ffffff',
-          extendedProps: {
-            noteId: note._id,
-            description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
-          }
-        });
+        // If only one date and no times, create a point event
+        if (extractedTimes.length === 0) {
+          events.push({
+            title: note.title,
+            start: extractedDates[0].date,
+            allDay: true,
+            backgroundColor: getColorForNote(note),
+            borderColor: getColorForNote(note),
+            textColor: '#ffffff',
+            extendedProps: {
+              noteId: note._id,
+              description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
+            }
+          });
+        } else {
+          // For each time entry, create a timed event
+          extractedTimes.forEach(time => {
+            // Find the closest location to this time
+            let closestLocation = null;
+            let minDistance = Infinity;
+            
+            extractedLocations.forEach(location => {
+              const distance = Math.abs(time.position - location.position);
+              if (distance < minDistance && distance < 500) { // Within reasonable distance
+                minDistance = distance;
+                closestLocation = location;
+              }
+            });
+            
+            // Create datetime by combining the date and time
+            const eventDate = parseTime(time.value, new Date(extractedDates[0].date));
+            
+            // Create event with location in title if available
+            const locationText = closestLocation ? ` @ ${closestLocation.value}` : '';
+            const eventTitle = `${note.title}${locationText}`;
+            
+            events.push({
+              title: eventTitle,
+              start: eventDate,
+              allDay: false,
+              backgroundColor: getColorForNote(note),
+              borderColor: getColorForNote(note),
+              textColor: '#ffffff',
+              extendedProps: {
+                noteId: note._id,
+                description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
+                location: closestLocation ? closestLocation.value : null
+              }
+            });
+          });
+          
+          // Also keep the all-day event for month view
+          events.push({
+            title: note.title,
+            start: extractedDates[0].date,
+            allDay: true,
+            display: 'background',  // Make it a background event in week/day views
+            backgroundColor: `${getColorForNote(note)}33`, // Semi-transparent
+            borderColor: getColorForNote(note),
+            textColor: '#ffffff',
+            extendedProps: {
+              noteId: note._id,
+              description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
+            }
+          });
+        }
       } else {
-        // Sort dates chronologically
+        // Multi-day trip: Handle dates, times, and locations
+        
+        // First, sort dates chronologically
         extractedDates.sort((a, b) => a.date - b.date);
         
-        // Create a span event from first to last date
+        // Create a span event from first to last date for month view
         events.push({
           title: note.title,
           start: extractedDates[0].date,
@@ -247,13 +371,53 @@ const CalendarPage = () => {
               backgroundColor: getColorForNote(note),
               borderColor: getColorForNote(note),
               textColor: '#ffffff',
-              display: 'none',  // Changed from 'auto' to 'none'
+              display: 'none',  // Hidden in month view
               extendedProps: {
                 noteId: note._id,
                 isIntermediateDate: true
               }
             });
           }
+        });
+        
+        // For each time entry, create a timed event on the appropriate date
+        extractedTimes.forEach(time => {
+          // Find the closest date to this time
+          const closestDate = findClosestDate(time.position, extractedDates);
+          if (!closestDate) return; // Skip if we can't determine which date this belongs to
+          
+          // Find the closest location to this time
+          let closestLocation = null;
+          let minDistance = Infinity;
+          
+          extractedLocations.forEach(location => {
+            const distance = Math.abs(time.position - location.position);
+            if (distance < minDistance && distance < 500) { // Within reasonable distance
+              minDistance = distance;
+              closestLocation = location;
+            }
+          });
+          
+          // Create datetime by combining the date and time
+          const eventDate = parseTime(time.value, new Date(closestDate.date));
+          
+          // Create event with location in title if available
+          const locationText = closestLocation ? ` @ ${closestLocation.value}` : '';
+          const eventTitle = `${note.title}${locationText}`;
+          
+          events.push({
+            title: eventTitle,
+            start: eventDate,
+            allDay: false,
+            backgroundColor: getColorForNote(note),
+            borderColor: getColorForNote(note),
+            textColor: '#ffffff',
+            extendedProps: {
+              noteId: note._id,
+              description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
+              location: closestLocation ? closestLocation.value : null
+            }
+          });
         });
       }
     });
@@ -324,15 +488,70 @@ const CalendarPage = () => {
                     };
                   }
                   
-                  // Normal event rendering
-                  return {
-                    html: `
-                      <div class="fc-content p-1 overflow-hidden">
-                        <b>${eventInfo.event.title}</b>
-                        ${eventInfo.event.allDay ? '' : `<div class="text-xs mt-1">${eventInfo.timeText}</div>`}
-                      </div>
-                    `
-                  };
+                  const isTimedEvent = !eventInfo.event.allDay;
+                  const view = eventInfo.view.type;
+                  const isWeekOrDayView = view === 'timeGridWeek' || view === 'timeGridDay';
+                  const isMonthView = view === 'dayGridMonth';
+                  const location = eventInfo.event.extendedProps.location;
+                  const title = eventInfo.event.title;
+                  
+                  // Week/Day view: Show only location for timed events
+                  if (isTimedEvent && isWeekOrDayView) {
+                    if (location) {
+                      return {
+                        html: `
+                          <div class="fc-content p-1 overflow-hidden">
+                            <div class="font-medium">${location}</div>
+                          </div>
+                        `
+                      };
+                    } else {
+                      return {
+                        html: `
+                          <div class="fc-content p-1 overflow-hidden">
+                            <div class="text-xs text-slate-500">(no location)</div>
+                          </div>
+                        `
+                      };
+                    }
+                  } 
+                  // Month view handling
+                  else if (isMonthView) {
+                    // Always hide background events in month view
+                    if (eventInfo.event.display === 'background') {
+                      return {
+                        html: '<div style="display:none;"></div>'
+                      };
+                    }
+                    
+                    // Hide timed events in month view (only show the main span event)
+                    if (isTimedEvent) {
+                      return {
+                        html: '<div style="display:none;"></div>'
+                      };
+                    }
+                    
+                    // For month view main events, show only the note title without any location information
+                    const noteTitle = title.split(' @')[0]; // Remove location part if present
+                    
+                    return {
+                      html: `
+                        <div class="fc-content p-1 overflow-hidden">
+                          <b>${noteTitle}</b>
+                        </div>
+                      `
+                    };
+                  }
+                  // Default rendering for any other cases
+                  else {
+                    return {
+                      html: `
+                        <div class="fc-content p-1 overflow-hidden">
+                          <b>${title}</b>
+                        </div>
+                      `
+                    };
+                  }
                 }}
                 eventDidMount={(info) => {
                   // Add tooltips
