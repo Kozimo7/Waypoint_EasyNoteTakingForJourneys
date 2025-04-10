@@ -375,9 +375,9 @@ export const MapView = forwardRef(
       // For each location mentioned in the content (in order), find its full data
       dayLocationNames.forEach((locationName) => {
         const matchingLocation = locations.find((loc) => {
-          const locName = loc.name || "";
-          const locInputName = loc.locationName || "";
-          return locationName === locName || locationName === locInputName;
+          // const locName = loc.name || "";
+          const locInputName = loc.locationName;
+          return locationName === locInputName;
         });
 
         if (matchingLocation) {
@@ -394,7 +394,7 @@ export const MapView = forwardRef(
         const key =
           location.uniqueId ||
           location.placeId ||
-          (location.name || location.locationName).toLowerCase().trim();
+          (location.locationName).toLowerCase().trim();
         if (!seen.has(key)) {
           seen.add(key);
           uniqueOrderedLocations.push(location);
@@ -462,10 +462,8 @@ export const MapView = forwardRef(
 
             allRouteLegs.push({
               from:
-                daySpecificLocations[i].name ||
                 daySpecificLocations[i].locationName,
               to:
-                daySpecificLocations[i + 1].name ||
                 daySpecificLocations[i + 1].locationName,
               distance: leg.distance.text,
               duration: leg.duration.text,
@@ -502,9 +500,8 @@ export const MapView = forwardRef(
               if (!routeLeg) return null;
 
               return {
-                from: loc.name || loc.locationName,
+                from: loc.locationName,
                 to:
-                  daySpecificLocations[index + 1].name ||
                   daySpecificLocations[index + 1].locationName,
                 distance: routeLeg.distance,
                 duration: routeLeg.duration,
@@ -518,7 +515,7 @@ export const MapView = forwardRef(
             day: currentDay.date,
             // Add a list of all locations involved for easier matching
             locations: daySpecificLocations.map(
-              (loc) => loc.name || loc.locationName
+              (loc) => loc.locationName
             ),
           },
         };
@@ -969,11 +966,9 @@ export const MapView = forwardRef(
                 color: getRouteColor(index),
                 index: index,
                 from:
-                  segment.fromLocation?.name ||
                   segment.fromLocation?.locationName ||
                   "Unknown",
                 to:
-                  segment.toLocation?.name ||
                   segment.toLocation?.locationName ||
                   "Unknown",
               };
@@ -1831,7 +1826,7 @@ export const MapView = forwardRef(
                           </span>
                           <div className="flex-grow">
                             <span className="text-sm dark:text-white font-medium">
-                              {location.name || location.locationName}
+                              {location.locationName }
                             </span>
                             {location.address && (
                               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
