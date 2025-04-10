@@ -338,12 +338,105 @@ export const MapView = forwardRef(
       }));
     };
 
-    // Update the calculateRouteForLocations function to always work with the current day's locations
+    // Update the calculateRouteForLocations function to work with all locations when showAllLocations is true
     const calculateRouteForLocations = async () => {
-      // Get locations for the current day
-      const currentDay = days[currentDayIndex];
-      if (!currentDay) {
-        alert("No day selected");
+      let locationsToRoute = [];
+      let dayToUse = null;
+
+      // Different behavior based on "Show All Locations" toggle
+      if (showAllLocations) {
+        // If showing all locations, find all locations across all days in order
+        let allDayLocationsOrdered = [];
+        
+        // Process each day in order and collect locations
+        days.forEach(day => {
+          const dayLocationNames = day.locations || [];
+          
+          // Store the day name for the first day with locations
+          if (!dayToUse && dayLocationNames.length > 0) {
+            dayToUse = day.date;
+          }
+          
+          // Find matching locations from our geocoded locations array
+          dayLocationNames.forEach(locationName => {
+            const matchingLocation = locations.find(loc => {
+              const locName = loc.name || "";
+              const locInputName = loc.locationName || "";
+              return locationName === locName || locationName === locInputName;
+            });
+            
+            if (matchingLocation) {
+              // Add day information to the location for display in the route
+              const locationWithDay = {
+                ...matchingLocation,
+                day: day.date
+              };
+              allDayLocationsOrdered.push(locationWithDay);
+            }
+          });
+        });
+        
+        // Deduplicate while preserving order
+        const seen = new Set();
+        allDayLocationsOrdered.forEach(location => {
+          const key = location.uniqueId || location.placeId || 
+                      (location.locationName).toLowerCase().trim();
+          if (!seen.has(key)) {
+            seen.add(key);
+            locationsToRoute.push(location);
+          }
+        });
+        
+        // Use "All days" as the day name for the route info
+        dayToUse = "All days";
+      } else {
+        // Original behavior for single day routes
+        const currentDay = days[currentDayIndex];
+        if (!currentDay) {
+          alert("No day selected");
+          return;
+        }
+        dayToUse = currentDay.date;
+        
+        // Get locations from the current day IN ORDER from the content
+        const dayLocationNames = currentDay.locations || [];
+
+        if (!dayLocationNames || dayLocationNames.length < 2) {
+          alert(`You need at least two locations on "${currentDay.date}" to create a route`);
+          return;
+        }
+
+        // Create an ordered array that preserves the sequence from the content
+        dayLocationNames.forEach((locationName) => {
+          const matchingLocation = locations.find((loc) => {
+            const locInputName = loc.locationName;
+            return locationName === locInputName;
+          });
+
+          if (matchingLocation) {
+            // Add to our ordered array if we found a match
+            locationsToRoute.push(matchingLocation);
+          }
+        });
+        
+        // Deduplicate while preserving order - use a Map with uniqueId as key
+        const uniqueOrderedLocations = [];
+        const seen = new Set();
+
+        locationsToRoute.forEach((location) => {
+          const key = location.uniqueId || location.placeId || 
+                     (location.locationName).toLowerCase().trim();
+          if (!seen.has(key)) {
+            seen.add(key);
+            uniqueOrderedLocations.push(location);
+          }
+        });
+        
+        locationsToRoute = uniqueOrderedLocations;
+      }
+
+      if (locationsToRoute.length < 2) {
+        alert(`Could not find enough valid locations${showAllLocations ? "" : ` for "${dayToUse}"`}`);
         return;
       }
 
@@ -354,62 +447,10 @@ export const MapView = forwardRef(
       setMultipleRouteData([]);
       setRouteInfo(null);
 
-      // If showing all locations, switch to showing only current day's locations
-      if (showAllLocations) {
-        setShowAllLocations(false);
-      }
-
-      // Get locations from the current day IN ORDER from the content
-      const dayLocationNames = currentDay.locations || [];
-
-      if (!dayLocationNames || dayLocationNames.length < 2) {
-        alert(
-          `You need at least two locations on "${currentDay.date}" to create a route`
-        );
-        return;
-      }
-
-      // Create an ordered array that preserves the sequence from the content
-      const orderedLocations = [];
-
-      // For each location mentioned in the content (in order), find its full data
-      dayLocationNames.forEach((locationName) => {
-        const matchingLocation = locations.find((loc) => {
-          // const locName = loc.name || "";
-          const locInputName = loc.locationName;
-          return locationName === locInputName;
-        });
-
-        if (matchingLocation) {
-          // Add to our ordered array if we found a match
-          orderedLocations.push(matchingLocation);
-        }
-      });
-
-      // Deduplicate while preserving order - use a Map with uniqueId as key
-      const uniqueOrderedLocations = [];
-      const seen = new Set();
-
-      orderedLocations.forEach((location) => {
-        const key =
-          location.uniqueId ||
-          location.placeId ||
-          (location.locationName).toLowerCase().trim();
-        if (!seen.has(key)) {
-          seen.add(key);
-          uniqueOrderedLocations.push(location);
-        }
-      });
-
-      if (uniqueOrderedLocations.length < 2) {
-        alert(`Could not find enough valid locations for "${currentDay.date}"`);
-        return;
-      }
-
       // Create day-specific copies of locations
       const daySpecificLocations = createDaySpecificLocations(
-        uniqueOrderedLocations,
-        currentDay.date
+        locationsToRoute,
+        dayToUse
       );
 
       // Continue with the rest of the route calculation
@@ -433,7 +474,6 @@ export const MapView = forwardRef(
           const destination = daySpecificLocations[i + 1].location;
 
           // Add a slight offset to coordinates when using transit mode if locations are identical
-          // This helps Google Maps API distinguish between identical points
           if (
             travelMode === "TRANSIT" &&
             origin.lat === destination.lat &&
@@ -451,7 +491,6 @@ export const MapView = forwardRef(
           });
 
           if (legResult.status === "OK") {
-            // Same processing as before
             if (legResult.routes[0].bounds) {
               allBounds.union(legResult.routes[0].bounds);
             }
@@ -460,11 +499,15 @@ export const MapView = forwardRef(
             totalDistance += leg.distance.value;
             totalDuration += leg.duration.value;
 
+            // Add the day information to the route leg if we're showing all days
+            const fromDay = showAllLocations && daySpecificLocations[i].day ? 
+                          `[${daySpecificLocations[i].day}] ` : '';
+            const toDay = showAllLocations && daySpecificLocations[i+1].day ? 
+                         `[${daySpecificLocations[i+1].day}] ` : '';
+
             allRouteLegs.push({
-              from:
-                daySpecificLocations[i].locationName,
-              to:
-                daySpecificLocations[i + 1].locationName,
+              from: `${fromDay}${daySpecificLocations[i].locationName}`,
+              to: `${toDay}${daySpecificLocations[i + 1].locationName}`,
               distance: leg.distance.text,
               duration: leg.duration.text,
             });
@@ -500,9 +543,8 @@ export const MapView = forwardRef(
               if (!routeLeg) return null;
 
               return {
-                from: loc.locationName,
-                to:
-                  daySpecificLocations[index + 1].locationName,
+                from: routeLeg.from,
+                to: routeLeg.to,
                 distance: routeLeg.distance,
                 duration: routeLeg.duration,
               };
@@ -512,7 +554,7 @@ export const MapView = forwardRef(
             distance: formattedTotalDistance,
             duration: formattedTotalDuration,
             mode: travelMode,
-            day: currentDay.date,
+            day: dayToUse,
             // Add a list of all locations involved for easier matching
             locations: daySpecificLocations.map(
               (loc) => loc.locationName
@@ -526,7 +568,6 @@ export const MapView = forwardRef(
 
         // Fit map to show all locations
         if (mapRef.current) {
-          // If we have valid route bounds
           if (allBounds && !allBounds.isEmpty()) {
             // Create a temporary marker for each location to ensure we include all points
             daySpecificLocations.forEach((location) => {
@@ -540,7 +581,6 @@ export const MapView = forwardRef(
             const mapWidth = mapDiv.offsetWidth;
             const mapHeight = mapDiv.offsetHeight;
 
-            // Use relative padding - smaller maps need more padding percentage
             const paddingPercent = Math.min(
               20,
               Math.max(10, 15 - Math.min(mapWidth, mapHeight) / 100)
@@ -563,16 +603,10 @@ export const MapView = forwardRef(
                 const currentZoom = mapRef.current.getZoom();
                 const numLocations = daySpecificLocations.length;
 
-                // Logic to determine optimal zoom based on number of locations and distance
                 if (numLocations <= 2) {
-                  // For just 2 locations, we can zoom in a bit more
                   const newZoom = Math.min(currentZoom + 0.5, 15);
                   mapRef.current.setZoom(newZoom);
-                } else if (numLocations <= 4) {
-                  // Keep current zoom for small sets
-                  // No change needed
                 } else if (numLocations > 10) {
-                  // For many locations, zoom out slightly to ensure all are visible
                   mapRef.current.setZoom(currentZoom - 0.5);
                 }
               }
@@ -582,14 +616,13 @@ export const MapView = forwardRef(
           }
 
           // Set a flag to indicate that a route has been calculated
-          // This will help with re-centering if needed
           mapRef.current.routeDisplayed = true;
         }
 
         // Notify parent with more detailed information
         setTimeout(() => {
           if (onRouteChange) {
-            onRouteChange(true, currentDay.date, routeInfoData);
+            onRouteChange(true, dayToUse, routeInfoData);
           }
         }, 50);
       } catch (error) {

@@ -710,8 +710,8 @@ const NotePage = () => {
 
     // Get route information if available
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
-
-    // Determine the current section/day based on date position
+    
+    // Track the current section/day based on date position
     let currentSection = "before";
     if (
       currentRouteDay &&
@@ -719,6 +719,16 @@ const NotePage = () => {
       currentRouteDay !== "Before trip"
     ) {
       currentSection = currentRouteDay;
+    }
+
+    // Create a map of location->route for quick lookup when showing All Days routes
+    const locationToRouteMap = {};
+    if (routeInfo && routeInfo.legs && routeInfo.total && routeInfo.total.day === "All days") {
+      routeInfo.legs.forEach(leg => {
+        // Extract just the location name without the day prefix if present
+        const fromName = leg.from.replace(/^\[[^\]]+\]\s*/, '');
+        locationToRouteMap[fromName] = leg;
+      });
     }
 
     // Track the current opacity state based on dates
@@ -896,44 +906,56 @@ const NotePage = () => {
           </span>
         );
 
-        // Add route information for locations...
+        // Add route information for locations based on route type
         if (routeInfo && routeInfo.legs && routeInfo.total) {
-          // Use the same displayName for route matching
-          const isRelevantRoute =
-            currentRouteDay === undefined ||
-            routeInfo.total.day === currentSection ||
-            (currentRouteDay === "All days" && !routeInfo.total.day);
+          let routeLeg = null;
+          
+          // Check if we have an "All days" route with the location map
+          if (routeInfo.total.day === "All days" && locationToRouteMap[displayName]) {
+            routeLeg = locationToRouteMap[displayName];
+          } 
+          // Otherwise, check if the route belongs to the current section/day
+          else {
+            const isRelevantRoute =
+              currentRouteDay === undefined ||
+              routeInfo.total.day === currentSection ||
+              (routeInfo.total.day === "All days"); // Always include all-days routes
 
-          if (isRelevantRoute) {
-            const routeLeg = routeInfo.legs.find(
-              (leg) => leg.from === displayName 
-            );
-
-            if (routeLeg) {
-              parts.push(
-                <span
-                  key={`route-${match.index}`}
-                  className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
-                  style={{ opacity: currentOpacity }}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="h-4 w-4 mr-1.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M17 8l4 4m0 0l-4 4m4-4H3"
-                    />
-                  </svg>
-                  {routeLeg.to}: {routeLeg.distance} ({routeLeg.duration})
-                </span>
+            if (isRelevantRoute) {
+              // For named day routes, find the exact match
+              routeLeg = routeInfo.legs.find(
+                leg => leg.from.endsWith(displayName) || leg.from === displayName
               );
             }
+          }
+
+          if (routeLeg) {
+            // Extract just the location name without the day prefix if present
+            const destinationName = routeLeg.to.replace(/^\[[^\]]+\]\s*/, '');
+            
+            parts.push(
+              <span
+                key={`route-${match.index}`}
+                className="inline-flex items-center bg-green-100 text-green-700 dark:bg-green-900/20 dark:text-green-500 font-medium px-2 py-1 rounded mx-1 my-0.5"
+                style={{ opacity: currentOpacity }}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-4 w-4 mr-1.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M17 8l4 4m0 0l-4 4m4-4H3"
+                  />
+                </svg>
+                {destinationName}: {routeLeg.distance} ({routeLeg.duration})
+              </span>
+            );
           }
         }
       }
@@ -993,9 +1015,8 @@ const NotePage = () => {
         const hasWeatherData = showWeather && weatherData[timePosition];
 
         if (hasWeatherData) {
+          // Weather display logic remains unchanged
           const data = weatherData[timePosition].weather;
-
-          // Create a weather component with improved error handling
           parts.push(
             <span
               key={`time-container-${match.index}`}
