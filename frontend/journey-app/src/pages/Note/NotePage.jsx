@@ -908,8 +908,6 @@ const NotePage = () => {
             const routeLeg = routeInfo.legs.find(
               (leg) => leg.from === displayName 
             );
-            console.log("correspondingMapLocation name:", correspondingMapLocation.name);
-            console.log("Route Leg:", routeLeg);
 
             if (routeLeg) {
               parts.push(
