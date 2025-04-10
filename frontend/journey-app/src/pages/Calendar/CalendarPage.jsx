@@ -1,15 +1,66 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar/Navbar";
-import CalendarView from "../../components/SidePanel/Calendar/CalendarView";
 import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
+
+// Add custom styles for FullCalendar
+import { useEffect as useEffectOnce } from 'react';
 
 const CalendarPage = () => {
+  // Add an effect to apply custom styles to calendar buttons
+  useEffectOnce(() => {
+    // Add CSS to handle the button styles
+    const style = document.createElement('style');
+    style.textContent = `
+      /* Style calendar buttons to match primary color */
+      .fc .fc-button-primary {
+        background-color: #3B82F6 !important; /* Primary blue color */
+        border-color: #3B82F6 !important;
+      }
+      
+      .fc .fc-button-primary:hover {
+        background-color: #2563EB !important; /* Darker blue on hover */
+        border-color: #2563EB !important;
+      }
+      
+      .fc .fc-button-primary:not(:disabled).fc-button-active,
+      .fc .fc-button-primary:not(:disabled):active {
+        background-color: #1D4ED8 !important; /* Even darker for active state */
+        border-color: #1D4ED8 !important;
+      }
+      
+      /* For dark mode compatibility */
+      .dark .fc .fc-button-primary {
+        background-color: #3B82F6 !important;
+        border-color: #2563EB !important;
+      }
+      
+      /* Improve button text readability */
+      .fc .fc-button {
+        font-weight: 500;
+      }
+      
+      /* Make today's date highlight use primary color */
+      .fc .fc-daygrid-day.fc-day-today {
+        background-color: rgba(59, 130, 246, 0.1) !important;
+      }
+    `;
+    document.head.appendChild(style);
+    
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
   const navigate = useNavigate();
   const [userInfo, setUserInfo] = useState(null);
   const [notes, setNotes] = useState([]);
-  const [selectedNote, setSelectedNote] = useState(null);
+  const [calendarEvents, setCalendarEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showToastMsg, setShowToastMsg] = useState({
     isShown: false,
@@ -17,13 +68,18 @@ const CalendarPage = () => {
     type: "info",
   });
 
-  const [weatherData, setWeatherData] = useState({});
-  const [fullWeatherResults, setFullWeatherResults] = useState([]);
-
   useEffect(() => {
     getUserInfo();
     getAllNotes();
   }, []);
+
+  // Process notes when they are loaded and extract dates
+  useEffect(() => {
+    if (notes && notes.length > 0) {
+      const extractedEvents = extractEventsFromNotes(notes);
+      setCalendarEvents(extractedEvents);
+    }
+  }, [notes]);
 
   const getUserInfo = async () => {
     try {
@@ -45,10 +101,6 @@ const CalendarPage = () => {
       const response = await axiosInstance.get("/get-all-notes");
       if (response.data && response.data.notes) {
         setNotes(response.data.notes);
-        // Select the first note by default if available
-        if (response.data.notes.length > 0) {
-          setSelectedNote(response.data.notes[0]);
-        }
       }
     } catch (error) {
       console.error("Error fetching notes:", error);
@@ -74,79 +126,260 @@ const CalendarPage = () => {
     });
   };
 
-  const handleNoteSelect = (note) => {
-    setSelectedNote(note);
-    // Clear weather data when changing notes
-    setWeatherData({});
-    setFullWeatherResults([]);
+  // Handle clicking on a calendar event
+  const handleEventClick = (clickInfo) => {
+    // Extract note ID from event
+    const noteId = clickInfo.event.extendedProps.noteId;
+    if (noteId) {
+      navigate(`/note/${noteId}`);
+    }
+  };
+
+  // Parse a date from different formats
+  const parseDate = (dateString) => {
+    if (!dateString) return null;
+    
+    try {
+      // Handle DD/MM/YYYY format
+      if (dateString.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
+        const [day, month, year] = dateString.split('/');
+        return new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+      }
+      
+      // Handle MM/DD/YYYY format
+      if (dateString.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
+        const [month, day, year] = dateString.split('/');
+        return new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
+      }
+      
+      // Default - try to parse the date as is
+      const date = new Date(dateString);
+      return isNaN(date.getTime()) ? null : date;
+    } catch (e) {
+      console.error("Error parsing date:", e);
+      return null;
+    }
+  };
+
+  // Extract dates from the note content
+  const extractDatesFromContent = (content) => {
+    if (!content) return [];
+    
+    const dateRegex = /!date\{([^}]+)\}/g;
+    const matches = [...content.matchAll(dateRegex)];
+    
+    const dates = matches.map(match => {
+      const dateString = match[1];
+      const date = parseDate(dateString);
+      return date ? {
+        value: dateString,
+        date: date,
+        position: match.index
+      } : null;
+    }).filter(Boolean);
+    
+    return dates;
+  };
+
+  // Creates calendar events from all notes
+  const extractEventsFromNotes = (notesArray) => {
+    const events = [];
+    
+    notesArray.forEach(note => {
+      // Extract all dates from the note content
+      const extractedDates = extractDatesFromContent(note.content);
+      
+      if (extractedDates.length === 0) {
+        // If no dates in note, create a simple point event for today
+        events.push({
+          title: note.title,
+          start: new Date(),
+          allDay: true,
+          noteId: note._id,
+          backgroundColor: getColorForNote(note),
+          borderColor: getColorForNote(note),
+          textColor: '#ffffff',
+          extendedProps: {
+            noteId: note._id,
+            description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
+          }
+        });
+      } else if (extractedDates.length === 1) {
+        // If only one date, create a point event
+        events.push({
+          title: note.title,
+          start: extractedDates[0].date,
+          allDay: true,
+          backgroundColor: getColorForNote(note),
+          borderColor: getColorForNote(note),
+          textColor: '#ffffff',
+          extendedProps: {
+            noteId: note._id,
+            description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
+          }
+        });
+      } else {
+        // Sort dates chronologically
+        extractedDates.sort((a, b) => a.date - b.date);
+        
+        // Create a span event from first to last date
+        events.push({
+          title: note.title,
+          start: extractedDates[0].date,
+          end: new Date(extractedDates[extractedDates.length - 1].date.getTime() + 24 * 60 * 60 * 1000), // Add 1 day to include last day
+          allDay: true,
+          backgroundColor: getColorForNote(note),
+          borderColor: getColorForNote(note),
+          textColor: '#ffffff',
+          extendedProps: {
+            noteId: note._id,
+            description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : '')
+          }
+        });
+        
+        // Also add individual date events as points with the same color
+        extractedDates.forEach((dateObj, index) => {
+          if (index > 0 && index < extractedDates.length - 1) {
+            events.push({
+              title: `${note.title} - Day ${index + 1}`,
+              start: dateObj.date,
+              allDay: true,
+              backgroundColor: getColorForNote(note),
+              borderColor: getColorForNote(note),
+              textColor: '#ffffff',
+              display: 'none',  // Changed from 'auto' to 'none'
+              extendedProps: {
+                noteId: note._id,
+                isIntermediateDate: true
+              }
+            });
+          }
+        });
+      }
+    });
+    
+    return events;
+  };
+
+  // Get a consistent color for each note based on its ID or content
+  const getColorForNote = (note) => {
+    const colors = [
+      '#3B82F6', // Blue
+      '#EC4899', // Pink
+      '#F59E0B', // Amber
+      '#10B981', // Emerald
+      '#6366F1', // Indigo
+      '#8B5CF6', // Violet
+      '#F97316', // Orange
+      '#EF4444', // Red
+      '#06B6D4', // Cyan
+      '#14B8A6', // Teal
+      '#A855F7', // Purple
+      '#F43F5E', // Rose
+    ];
+    
+    // Use the note's colorIndex if available, otherwise calculate one
+    if (typeof note.colorIndex === 'number') {
+      return colors[note.colorIndex % colors.length];
+    }
+    
+    // Calculate a simple hash from the note ID
+    let hash = 0;
+    const id = note._id || note.title;
+    for (let i = 0; i < id.length; i++) {
+      hash = (hash + id.charCodeAt(i)) % colors.length;
+    }
+    
+    return colors[hash];
   };
 
   return (
     <div className="flex flex-col h-screen">
-      <Navbar userInfo={userInfo} pageTitle="Travel Calendar" />
+      <Navbar userInfo={userInfo} pageTitle="Travel Timeline" />
 
-      <div className="flex-1 overflow-hidden p-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-full">
-          {/* Notes sidebar */}
-          <div className="md:col-span-1 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4 overflow-hidden flex flex-col">
-            <h2 className="font-semibold text-lg text-slate-700 dark:text-white mb-3">
-              My Notes
-            </h2>
-
-            {isLoading ? (
-              <div className="flex justify-center my-8">
-                <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-              </div>
-            ) : notes.length > 0 ? (
-              <ul className="space-y-2 overflow-y-auto flex-1">
-                {notes.map((note) => (
-                  <li
-                    key={note._id}
-                    onClick={() => handleNoteSelect(note)}
-                    className={`p-3 rounded-md cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors ${
-                      selectedNote?._id === note._id
-                        ? "bg-blue-50 dark:bg-blue-900/20 border-l-4 border-primary"
-                        : ""
-                    }`}
-                  >
-                    <h3 className="font-medium text-slate-800 dark:text-white">
-                      {note.title}
-                    </h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
-                      {note.content}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-center text-slate-500 dark:text-slate-400 py-6">
-                No notes available. Create a note to see it on the calendar.
-              </p>
-            )}
-          </div>
-
-          {/* Calendar view */}
-          <div className="md:col-span-3 bg-white dark:bg-slate-800 rounded-lg shadow-md p-4 flex flex-col h-full">
-            <div className="flex-1">
-              {selectedNote ? (
-                <CalendarView
-                  content={selectedNote.content}
-                  weatherData={weatherData}
-                  fullWeatherResults={fullWeatherResults}
-                />
-              ) : (
-                <div className="h-full flex items-center justify-center bg-slate-50 dark:bg-slate-700 rounded-lg">
-                  <div className="text-center p-8">
-                    <p className="text-slate-500 dark:text-slate-400">
-                      {notes.length > 0
-                        ? "Select a note to view on the calendar"
-                        : "Create notes with date tags to see them on the calendar"}
-                    </p>
-                  </div>
-                </div>
-              )}
+      <div className="flex-1 p-4 bg-slate-100 dark:bg-slate-900 overflow-hidden">
+        <div className="bg-white dark:bg-slate-800 rounded-lg shadow-lg p-4 h-full">
+          {isLoading ? (
+            <div className="flex justify-center items-center h-full">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
             </div>
-          </div>
+          ) : calendarEvents.length > 0 ? (
+            <div className="h-full">
+              <FullCalendar
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                initialView="dayGridMonth"
+                headerToolbar={{
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek,timeGridDay'
+                }}
+                events={calendarEvents}
+                eventClick={handleEventClick}
+                firstDay={1} // Start week on Monday (0 = Sunday, 1 = Monday)
+                eventContent={(eventInfo) => {
+                  // For intermediate dates (middle days of a trip), make element invisible
+                  if (eventInfo.event.extendedProps.isIntermediateDate) {
+                    return {
+                      html: `<div style="display:none;"></div>`
+                    };
+                  }
+                  
+                  // Normal event rendering
+                  return {
+                    html: `
+                      <div class="fc-content p-1 overflow-hidden">
+                        <b>${eventInfo.event.title}</b>
+                        ${eventInfo.event.allDay ? '' : `<div class="text-xs mt-1">${eventInfo.timeText}</div>`}
+                      </div>
+                    `
+                  };
+                }}
+                eventDidMount={(info) => {
+                  // Add tooltips
+                  if (info.event.extendedProps.description) {
+                    info.el.title = info.event.extendedProps.description;
+                  }
+                  // Add pointer cursor on hover
+                  info.el.style.cursor = 'pointer';
+                }}
+                height="100%"
+                expandRows={true}
+                stickyHeaderDates={true}
+                themeSystem="standard"
+                // Add custom class names to style the buttons
+                className="custom-calendar"
+                // Style the active button (current view)
+                viewClassNames="active-view"
+                // Add button styles
+                buttonText={{
+                  today: 'Today',
+                  month: 'Month',
+                  week: 'Week',
+                  day: 'Day'
+                }}
+                // Make sure we use themed styling consistently
+                bootstrapFontAwesome={false}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full">
+              <div className="bg-slate-50 dark:bg-slate-700 rounded-xl p-8 max-w-md text-center">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-16 w-16 mx-auto text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <h3 className="font-bold text-lg mt-4 text-slate-700 dark:text-slate-200">No travel plans found</h3>
+                <p className="text-slate-500 dark:text-slate-400 mt-2">
+                  Create notes with date tags (!date{'{'}date{'}'}) to see your travel timeline on this calendar.
+                </p>
+                <button 
+                  className="mt-6 bg-primary hover:bg-blue-600 text-white py-2 px-4 rounded-md"
+                  onClick={() => navigate('/note/new')}
+                >
+                  Create New Note
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
