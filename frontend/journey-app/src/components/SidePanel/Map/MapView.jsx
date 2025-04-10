@@ -704,7 +704,7 @@ export const MapView = forwardRef(
       }
     };
 
-    // Complete overhaul of the clearRoute function (around line 505)
+    // Update the clearRoute function
     const clearRoute = () => {
       // Clear all route data
       setRouteData(null);
@@ -721,13 +721,24 @@ export const MapView = forwardRef(
       // And increment by a larger amount to ensure DOM state changes
       setRouteRenderKey((prev) => prev + 10);
 
-      // Reset the map view to show all markers with generous padding
-      if (locations.length > 0) {
-        fitMapBounds(locations, 20); // Add 20% padding around markers
+      // Instead of showing all locations, adjust the map to show only current day's locations
+      // (but only if we're not in "showAllLocations" mode)
+      if (!showAllLocations && days.length > 0 && days[currentDayIndex]) {
+        const currentDayLocations = getLocationsForDay(days[currentDayIndex]);
+        if (currentDayLocations.length > 0) {
+          // Use a slight delay to ensure state is updated
+          setTimeout(() => {
+            fitMapBounds(currentDayLocations, 15);
+          }, 50);
+        }
+      } else {
+        // If we're showing all locations, then fit to all locations
+        if (locations.length > 0) {
+          fitMapBounds(locations, 20);
+        }
       }
 
       // Clean up any remaining polylines by re-loading the map
-      // This is a more aggressive approach to ensure complete clearing
       if (mapRef.current) {
         const currentCenter = mapRef.current.getCenter();
         const currentZoom = mapRef.current.getZoom();
@@ -744,7 +755,7 @@ export const MapView = forwardRef(
       // Add a small delay before notifying parent
       setTimeout(() => {
         if (onRouteChange) {
-          onRouteChange(false);
+          onRouteChange(false, days[currentDayIndex]?.date);
         }
       }, 100);
     };
@@ -830,13 +841,12 @@ export const MapView = forwardRef(
       setCurrentDayIndex(0); // Reset to first day when content changes
     }, [content, organizeLocationsByDay]);
 
-    // Add these functions for day navigation
+    // Fix for goToPreviousDay function
     const goToPreviousDay = () => {
       if (currentDayIndex > 0) {
         const newIndex = currentDayIndex - 1;
 
         // Clear any existing routes
-        // clearRoute();
         setRouteData(null);
         setStableRouteData(null);
         setMultipleRouteData([]);
@@ -848,38 +858,29 @@ export const MapView = forwardRef(
         setRoutePaths([]);
 
         // Force a re-render of the map by updating the route render key
-        // And increment by a larger amount to ensure DOM state changes
         setRouteRenderKey((prev) => prev + 10);
 
-        // Reset the map view to show all markers with generous padding
-        if (locations.length > 0) {
-          fitMapBounds(locations, 20); // Add 20% padding around markers
-        }
-        if (mapRef.current) {
-          const currentCenter = mapRef.current.getCenter();
-          const currentZoom = mapRef.current.getZoom();
+        // Always disable "show all locations" when changing days
+        setShowAllLocations(false);
 
-          // Force the map to reset its internal state
+        // Update the day index before fitting to new day's locations
+        setCurrentDayIndex(newIndex);
+
+        // Get locations for the new day and fit map bounds to them
+        const newDayLocations = getLocationsForDay(days[newIndex]);
+        if (newDayLocations.length > 0) {
+          // Use a slight delay to ensure state is updated
           setTimeout(() => {
-            if (mapRef.current) {
-              mapRef.current.setCenter(currentCenter);
-              mapRef.current.setZoom(currentZoom);
-            }
+            fitMapBounds(newDayLocations, 15);
           }, 50);
         }
 
-        // Just update the day index without creating a route
-        setCurrentDayIndex(newIndex);
-
-        // Remove the automatic route calculation
         // Notify parent component about day change
         if (onRouteChange) {
-          // Pass false for hasRoute, but still pass the day name
           setTimeout(() => {
             onRouteChange(false, days[newIndex].date);
           }, 50);
         }
-        // No longer automatically calculate routes when changing days
       }
     };
 
@@ -888,7 +889,6 @@ export const MapView = forwardRef(
         const newIndex = currentDayIndex + 1;
 
         // Clear any existing routes
-        // clearRoute();
         setRouteData(null);
         setStableRouteData(null);
         setMultipleRouteData([]);
@@ -900,37 +900,44 @@ export const MapView = forwardRef(
         setRoutePaths([]);
 
         // Force a re-render of the map by updating the route render key
-        // And increment by a larger amount to ensure DOM state changes
         setRouteRenderKey((prev) => prev + 10);
 
-        // Reset the map view to show all markers with generous padding
-        if (locations.length > 0) {
-          fitMapBounds(locations, 20); // Add 20% padding around markers
-        }
-        if (mapRef.current) {
-          const currentCenter = mapRef.current.getCenter();
-          const currentZoom = mapRef.current.getZoom();
+        // Always disable "show all locations" when changing days
+        setShowAllLocations(false);
 
-          // Force the map to reset its internal state
-          setTimeout(() => {
-            if (mapRef.current) {
-              mapRef.current.setCenter(currentCenter);
-              mapRef.current.setZoom(currentZoom);
-            }
-          }, 50);
-        }
-        // Just update the day index without creating a route
+        // Update the day index before fitting to new day's locations
         setCurrentDayIndex(newIndex);
 
-        // Remove the automatic route calculation
+        // Get locations for the new day and fit map bounds to them
+        const newDayLocations = getLocationsForDay(days[newIndex]);
+        if (newDayLocations.length > 0) {
+          // Use a slight delay to ensure state is updated
+          setTimeout(() => {
+            fitMapBounds(newDayLocations, 15);
+          }, 50);
+        }
+
+        // Notify parent component about day change
         if (onRouteChange) {
-          // Pass false for hasRoute, but still pass the day name
           setTimeout(() => {
             onRouteChange(false, days[newIndex].date);
           }, 50);
         }
-        // No longer automatically calculate routes when changing days
       }
+    };
+
+    // Add this helper function to get locations for a specific day
+    const getLocationsForDay = (day) => {
+      if (!day || !day.locations) return [];
+      
+      const dayLocationNames = day.locations || [];
+      return locations.filter(location => {
+        const locName = location.name || "";
+        const locInputName = location.locationName || "";
+        return dayLocationNames.some(
+          dayLoc => dayLoc === locName || dayLoc === locInputName
+        );
+      });
     };
 
     // Additional debug function
