@@ -330,8 +330,7 @@ const CalendarPage = () => {
             title: note.title,
             start: extractedDates[0].date,
             allDay: true,
-            display: 'background',  // Make it a background event in week/day views
-            backgroundColor: `${getColorForNote(note)}33`, // Semi-transparent
+            backgroundColor: getColorForNote(note),
             borderColor: getColorForNote(note),
             textColor: '#ffffff',
             extendedProps: {
