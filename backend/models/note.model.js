@@ -28,6 +28,14 @@ const noteSchema = new Schema({
     type: String,
     required: true,
   },
+  attachments: [
+    {
+      fileId: { type: mongoose.Schema.Types.ObjectId, required: true },
+      filename: { type: String, required: true },
+      contentType: { type: String, required: true },
+      uploadDate: { type: Date, default: Date.now }
+    }
+  ],
   createdOn: {
     type: Date,
     default: Date.now,

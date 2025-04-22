@@ -5,12 +5,18 @@ import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import TagInput from "../../components/Input/TagInput";
 import LocationModal from "../../components/Modals/LocationModal";
+import AttachmentViewerModal from "../../components/Modals/AttachmentViewerModal";
 import {
   MdDragHandle,
   MdSave,
   MdOutlineLocationOn,
   MdOutlineCalendarToday,
   MdOutlineAccessTime,
+  MdAdd,
+  MdAttachFile,
+  MdClose,
+  MdImage,
+  MdPictureAsPdf,
 } from "react-icons/md";
 import DatePicker from "../../components/Pickers/DatePicker";
 import TimePicker from "../../components/Pickers/TimePicker";
@@ -78,9 +84,24 @@ const NotePage = () => {
   const [weatherData, setWeatherData] = useState({});
   const [isLoadingWeather, setIsLoadingWeather] = useState(false);
   const [showWeather, setShowWeather] = useState(false);
-  
-  // Add this state variable near your other state declarations
   const [fullWeatherResults, setFullWeatherResults] = useState([]);
+
+  // Attachment-related states
+  const [attachments, setAttachments] = useState([]);
+  const [initialAttachments, setInitialAttachments] = useState([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [showAttachmentModal, setShowAttachmentModal] = useState(false);
+  const [selectedAttachment, setSelectedAttachment] = useState(null);
+  const fileInputRef = useRef(null);
+
+  // New state variables for pending attachments and deletions
+  const [pendingAttachments, setPendingAttachments] = useState([]);
+  const [pendingAttachmentDeletes, setPendingAttachmentDeletes] = useState([]);
+
+  // Add this state to track custom close handlers
+  const [modalCloseHandler, setModalCloseHandler] = useState(
+    () => () => setShowAttachmentModal(false)
+  );
 
   useEffect(() => {
     getUserInfo();
@@ -173,40 +194,36 @@ const NotePage = () => {
   const fetchNoteDetails = async () => {
     setIsLoading(true);
     try {
-      const response = await axiosInstance.get(`/get-all-notes`);
-      if (response.data && response.data.notes) {
-        const note = response.data.notes.find((note) => note._id === id);
-        if (note) {
-          setTitle(note.title);
-          setContent(note.content);
-          setTags(note.tags || []);
-          setIsPinned(note.isPinned || false);
-          setColorIndex(
-            typeof note.colorIndex === "number" ? note.colorIndex : 0
-          );
+      const response = await axiosInstance.get(`/get-note/${id}`);
+      if (response.data && response.data.note) {
+        const note = response.data.note;
+        setTitle(note.title);
+        setContent(note.content);
+        setTags(note.tags || []);
+        setIsPinned(note.isPinned);
+        setColorIndex(note.colorIndex || 0);
+        setAttachments(note.attachments || []);
 
-          // Store initial values for change detection
-          setInitialTitle(note.title);
-          setInitialContent(note.content);
-          setInitialTags(note.tags || []);
-          setInitialIsPinned(note.isPinned || false);
-          setInitialColorIndex(
-            typeof note.colorIndex === "number" ? note.colorIndex : 0
-          );
-        } else {
-          navigate("/dashboard");
-        }
+        // Reset pending states since we're refreshing the note
+        setPendingAttachments([]);
+        setPendingAttachmentDeletes([]);
+
+        // Set initial values for change detection
+        setInitialTitle(note.title);
+        setInitialContent(note.content);
+        setInitialTags(note.tags || []);
+        setInitialIsPinned(note.isPinned);
+        setInitialColorIndex(note.colorIndex || 0);
+        setInitialAttachments(note.attachments || []);
       }
     } catch (error) {
-      if (error.response?.status === 401) {
-        setError("Failed to load note. Please try again.");
-      }
+      console.error("Failed to fetch note details:", error);
+      setError("Failed to load note details.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Handle pin toggle
   const handlePinToggle = async (e) => {
     const pinValue = e.target.checked;
     setIsPinned(pinValue);
@@ -240,77 +257,230 @@ const NotePage = () => {
       return;
     }
 
-    // In edit mode, check if anything actually changed before saving
+    // Check for attachment changes, even if no content changed
+    const hasAttachmentChanges =
+      pendingAttachments.length > 0 || pendingAttachmentDeletes.length > 0;
+
     if (isEditMode) {
-      const originalNote = {
-        title: initialTitle, // You would need to store the initial values when loading the note
-        content: initialContent,
-        tags: initialTags,
-        isPinned: initialIsPinned,
-        colorIndex: initialColorIndex,
-      };
+      const hasContentChanged =
+        title !== initialTitle ||
+        content !== initialContent ||
+        JSON.stringify(tags) !== JSON.stringify(initialTags) ||
+        isPinned !== initialIsPinned ||
+        colorIndex !== initialColorIndex;
 
-      const currentNote = {
-        title,
-        content,
-        tags,
-        isPinned,
-        colorIndex,
-      };
-
-      // Compare if note data is identical
-      const hasNoChanges =
-        originalNote.title === currentNote.title &&
-        originalNote.content === currentNote.content &&
-        JSON.stringify(originalNote.tags) ===
-          JSON.stringify(currentNote.tags) &&
-        originalNote.isPinned === currentNote.isPinned &&
-        originalNote.colorIndex === currentNote.colorIndex;
-
-      if (hasNoChanges) {
-        showToastMessage("No changes to save", "info");
+      // Only continue if there are content changes OR attachment changes
+      if (!hasContentChanged && !hasAttachmentChanges) {
+        showToastMessage("No changes to save.", "info");
         return;
       }
     }
 
-    setError("");
+    const noteData = {
+      title,
+      content,
+      tags,
+      isPinned,
+      colorIndex,
+    };
+
     setIsLoading(true);
+    setError("");
 
     try {
-      const noteData = {
-        title,
-        content,
-        tags,
-        isPinned,
-        colorIndex,
-      };
-
+      let noteId = id;
       let response;
 
-      if (isEditMode) {
+      // If only attachment changes and no content changes, consider a special case
+      // where we don't need to hit the edit-note endpoint (optional optimization)
+      const onlyAttachmentChanges =
+        isEditMode &&
+        hasAttachmentChanges &&
+        title === initialTitle &&
+        content === initialContent &&
+        JSON.stringify(tags) === JSON.stringify(initialTags) &&
+        isPinned === initialIsPinned &&
+        colorIndex === initialColorIndex;
+
+      if (isEditMode && !onlyAttachmentChanges) {
+        // Regular content edit that might also include attachment changes
         response = await axiosInstance.put(`/edit-note/${id}`, noteData);
-        if (response.data && !response.data.error) {
-          showToastMessage("Note updated successfully", "edit");
-          setTimeout(() => navigate("/dashboard"), 1000);
-        }
+      } else if (isEditMode && onlyAttachmentChanges) {
+        // We're only updating attachments, so we can skip calling the edit-note endpoint
+        // Just create a placeholder response to continue with attachment processing
+        response = { data: { error: false, note: { _id: id } } };
       } else {
+        // New note
         response = await axiosInstance.post("/add-note", noteData);
         if (response.data && !response.data.error) {
-          showToastMessage("Note added successfully", "add");
-          setTimeout(() => navigate("/dashboard"), 1000);
+          noteId = response.data.note._id;
+        }
+      }
+
+      if (response.data && !response.data.error) {
+        // Handle pending attachment uploads
+        if (pendingAttachments.length > 0) {
+          setIsUploading(true);
+          const formData = new FormData();
+          pendingAttachments.forEach((attachment) => {
+            formData.append("attachments", attachment.file);
+          });
+
+          try {
+            const uploadResponse = await axiosInstance.post(
+              `/notes/${noteId}/attachments`,
+              formData,
+              {
+                headers: {
+                  "Content-Type": "multipart/form-data",
+                },
+              }
+            );
+
+            if (uploadResponse.data && !uploadResponse.data.error) {
+              setAttachments((prev) => [
+                ...prev,
+                ...uploadResponse.data.attachments,
+              ]);
+            }
+          } catch (uploadError) {
+            console.error("Upload error during save:", uploadError);
+            setError(
+              uploadError.response?.data?.message ||
+                "Failed to upload attachments"
+            );
+          } finally {
+            setIsUploading(false);
+            setPendingAttachments([]);
+          }
+        }
+
+        // Handle pending attachment deletions
+        if (pendingAttachmentDeletes.length > 0) {
+          const deletePromises = pendingAttachmentDeletes.map((fileId) =>
+            axiosInstance
+              .delete(`/notes/${noteId}/attachments/${fileId}`)
+              .catch((err) =>
+                console.error(`Failed to delete attachment ${fileId}:`, err)
+              )
+          );
+
+          await Promise.allSettled(deletePromises);
+          setPendingAttachmentDeletes([]);
+        }
+
+        // Determine appropriate message based on what changed
+        let message;
+        let type;
+
+        if (!isEditMode) {
+          message = "Note added successfully";
+          type = "add";
+        } else if (onlyAttachmentChanges) {
+          message = "Attachments updated successfully";
+          type = "edit";
+        } else {
+          message = "Note updated successfully";
+          type = "edit";
+        }
+
+        showToastMessage(message, type);
+
+        // Update initial states to reflect saved state
+        setInitialTitle(title);
+        setInitialContent(content);
+        setInitialTags([...tags]);
+        setInitialIsPinned(isPinned);
+        setInitialColorIndex(colorIndex);
+
+        // For new notes, navigate to edit mode
+        if (!isEditMode) {
+          navigate(`/note/${noteId}`, { replace: true });
+        } else if (hasAttachmentChanges) {
+          // If there were attachment changes, refresh the note to get updated attachment data
+          fetchNoteDetails();
+        } else {
+          // If just content changes, update initialAttachments to current attachments
+          setInitialAttachments([...attachments]);
         }
       }
     } catch (error) {
-      setError(
-        error.response?.data?.message ||
-          "Failed to save note. Please try again."
-      );
+      setError(error.response?.data?.message || "Failed to save note.");
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Location-related functions
+  const handleAddAttachmentClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event) => {
+    const files = event.target.files;
+    if (!files || files.length === 0) return;
+
+    const newPendingAttachments = Array.from(files).map((file) => ({
+      id: `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      file: file,
+      filename: file.name,
+      contentType: file.type,
+      isLocal: true,
+    }));
+
+    setPendingAttachments((prev) => [...prev, ...newPendingAttachments]);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDeleteAttachment = (attachmentId, isLocalAttachment = false) => {
+    if (isLocalAttachment) {
+      setPendingAttachments((prev) =>
+        prev.filter((att) => att.id !== attachmentId)
+      );
+      
+      // Show toast for pending attachment removal
+      showToastMessage("Pending attachment removed", "delete");
+    } else {
+      setPendingAttachmentDeletes((prev) => [...prev, attachmentId]);
+      setAttachments((prev) =>
+        prev.filter((att) => att.fileId !== attachmentId)
+      );
+      
+      // Show toast for existing attachment deletion
+      showToastMessage("Attachment marked for deletion", "delete");
+    }
+  };
+
+  const handleViewAttachment = (attachment) => {
+    // For already uploaded attachments, proceed as normal
+    if (!attachment.isLocal) {
+      setSelectedAttachment(attachment);
+      setShowAttachmentModal(true);
+      return;
+    }
+
+    // For pending attachments, create a temporary URL
+    const file = attachment.file;
+    const temporaryUrl = URL.createObjectURL(file);
+
+    setSelectedAttachment({
+      ...attachment,
+      fileUrl: temporaryUrl, // Add a direct URL for the modal to use
+    });
+    setShowAttachmentModal(true);
+
+    // Clean up the temporary URL when the modal closes
+    const handleModalClose = () => {
+      URL.revokeObjectURL(temporaryUrl);
+      setShowAttachmentModal(false);
+    };
+
+    // Override the normal close handler
+    setModalCloseHandler(handleModalClose);
+  };
+
   const handleContentChange = (e) => {
     const newContent = e.target.value;
     setContent(newContent);
@@ -318,10 +488,8 @@ const NotePage = () => {
     const cursorPos = e.target.selectionStart;
     setCursorPosition(cursorPos);
 
-    // Check if user just pressed Enter or added a new line
     const prevChar = cursorPos > 0 ? newContent[cursorPos - 1] : "";
     if (prevChar === "\n") {
-      // Close suggestions when entering a new line
       setShowLocationSuggestions(false);
       setSuggestionType(null);
       setShowDatePicker(false);
@@ -329,12 +497,9 @@ const NotePage = () => {
       return;
     }
 
-    // Check if we just typed a space after a closing bracket to close popups
     if (prevChar === " ") {
       const textBeforeCursor = newContent.substring(0, cursorPos - 1);
-      // Check if the space comes after a completed tag
       if (textBeforeCursor.match(/\}$/)) {
-        // Close all suggestion popups when a space is added after a completed tag
         setShowLocationSuggestions(false);
         setSuggestionType(null);
         setShowDatePicker(false);
@@ -343,15 +508,12 @@ const NotePage = () => {
       }
     }
 
-    // Extract the text from the current line up to the cursor
     const textBeforeCursor = newContent.substring(0, cursorPos);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
 
-    // Check for location mentions (@)
     const atIndex = currentLine.lastIndexOf("@");
     if (atIndex !== -1 && cursorPos > currentLineStart + atIndex) {
-      // Check if we're inside a completed tag
       const textFromSymbolToCursor = currentLine.substring(
         atIndex,
         currentLine.length
@@ -361,7 +523,6 @@ const NotePage = () => {
         textFromSymbolToCursor.includes("}");
 
       if (hasCompleteBrackets) {
-        // If we're typing after a completed tag, don't show suggestions
         setShowLocationSuggestions(false);
         setSuggestionType(null);
         return;
@@ -386,13 +547,11 @@ const NotePage = () => {
       return;
     }
 
-    // Check for date mentions (!)
     const exclamationIndex = currentLine.lastIndexOf("!");
     if (
       exclamationIndex !== -1 &&
       cursorPos > currentLineStart + exclamationIndex
     ) {
-      // Check if we're inside a completed tag
       const textFromSymbolToCursor = currentLine.substring(
         exclamationIndex,
         currentLine.length
@@ -402,7 +561,6 @@ const NotePage = () => {
         textFromSymbolToCursor.includes("}");
 
       if (hasCompleteBrackets) {
-        // If we're typing after a completed tag, don't show suggestions
         setShowDatePicker(false);
         setSuggestionType(null);
         return;
@@ -416,7 +574,6 @@ const NotePage = () => {
       );
 
       if (term.length >= 0) {
-        // Instead of suggestions, show the calendar
         setShowLocationSuggestions(false);
         setShowDatePicker(true);
         setShowTimePicker(false);
@@ -427,10 +584,8 @@ const NotePage = () => {
       return;
     }
 
-    // Check for time mentions (#)
     const hashIndex = currentLine.lastIndexOf("#");
     if (hashIndex !== -1 && cursorPos > currentLineStart + hashIndex) {
-      // Check if we're inside a completed tag
       const textFromSymbolToCursor = currentLine.substring(
         hashIndex,
         currentLine.length
@@ -440,7 +595,6 @@ const NotePage = () => {
         textFromSymbolToCursor.includes("}");
 
       if (hasCompleteBrackets) {
-        // If we're typing after a completed tag, don't show suggestions
         setShowTimePicker(false);
         setSuggestionType(null);
         return;
@@ -454,7 +608,6 @@ const NotePage = () => {
       );
 
       if (term.length >= 0) {
-        // Instead of suggestions, show the time picker
         setShowLocationSuggestions(false);
         setShowDatePicker(false);
         setShowTimePicker(true);
@@ -465,37 +618,30 @@ const NotePage = () => {
       return;
     }
 
-    // If we got here, no suggestions should be shown
     setShowLocationSuggestions(false);
     setSuggestionType(null);
     setShowDatePicker(false);
     setShowTimePicker(false);
   };
 
-  // Helper function to calculate cursor position for dropdowns
   const calculateCursorPosition = (text, symbolPos) => {
     if (!textareaRef.current) return;
 
     const textarea = textareaRef.current;
 
-    // Get the textarea's bounding rect relative to the viewport
     const textareaRect = textarea.getBoundingClientRect();
 
-    // Get the line where the symbol is
     const symbolLineIndex = text.substring(0, symbolPos).split("\n").length - 1;
 
-    // Get the symbol position within its line
     const symbolLineStart = text.substring(0, symbolPos).lastIndexOf("\n") + 1;
     const symbolPositionInLine = symbolPos - symbolLineStart;
 
-    // Calculate approximate character width and line height
     const computedStyle = window.getComputedStyle(textarea);
     const fontSize = parseInt(computedStyle.fontSize);
     const lineHeight =
       parseInt(computedStyle.lineHeight) || Math.round(fontSize * 1.2);
-    const charWidth = fontSize * 0.6; // Approximation for character width
+    const charWidth = fontSize * 0.6;
 
-    // Calculate the vertical position, accounting for scrolling
     const verticalPadding = parseInt(computedStyle.paddingTop);
     const top =
       textareaRect.top +
@@ -504,7 +650,6 @@ const NotePage = () => {
       verticalPadding +
       window.scrollY;
 
-    // Calculate the horizontal position
     const horizontalPadding = parseInt(computedStyle.paddingLeft);
     const left =
       textareaRect.left +
@@ -512,9 +657,8 @@ const NotePage = () => {
       horizontalPadding +
       window.scrollX;
 
-    // Set these coordinates for the popup
     setCursorCoordinates({
-      top: top + lineHeight, // Position below the current line
+      top: top + lineHeight,
       left: left,
     });
   };
@@ -548,7 +692,6 @@ const NotePage = () => {
   const selectLocationSuggestion = (suggestion) => {
     if (!textareaRef.current) return;
 
-    // Extract the text from the current line up to the cursor
     const textBeforeCursor = content.substring(0, cursorPosition);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
@@ -558,10 +701,8 @@ const NotePage = () => {
         const atIndex = currentLine.lastIndexOf("@");
         if (atIndex === -1) return;
 
-        // Get the absolute position of @ in the content
         const absoluteAtPosition = currentLineStart + atIndex;
 
-        // Create the location tag
         let placeName = suggestion.description.split(",")[0].trim();
         const beforeText = content.substring(0, absoluteAtPosition);
         const afterText = content.substring(cursorPosition);
@@ -571,7 +712,6 @@ const NotePage = () => {
         setShowLocationSuggestions(false);
         setSuggestionType(null);
 
-        // Set focus back to textarea
         setTimeout(() => {
           textareaRef.current.focus();
           const newCursorPos =
@@ -585,10 +725,8 @@ const NotePage = () => {
         const exclamationIndex = currentLine.lastIndexOf("!");
         if (exclamationIndex === -1) return;
 
-        // Get the absolute position of ! in the content
         const absoluteExclamationPosition = currentLineStart + exclamationIndex;
 
-        // Create the date value
         let dateValue;
         switch (suggestion.id) {
           case "today":
@@ -607,7 +745,7 @@ const NotePage = () => {
             break;
           }
           case "custom":
-            dateValue = "Custom Date"; // User can edit this placeholder
+            dateValue = "Custom Date";
             break;
           default:
             dateValue = suggestion.description || suggestion.id;
@@ -621,7 +759,6 @@ const NotePage = () => {
         setShowLocationSuggestions(false);
         setSuggestionType(null);
 
-        // Set focus back to textarea
         setTimeout(() => {
           textareaRef.current.focus();
           const newCursorPos =
@@ -635,10 +772,8 @@ const NotePage = () => {
         const hashIndex = currentLine.lastIndexOf("#");
         if (hashIndex === -1) return;
 
-        // Get the absolute position of # in the content
         const absoluteHashPosition = currentLineStart + hashIndex;
 
-        // Create the time value
         let timeValue;
         switch (suggestion.id) {
           case "morning":
@@ -657,7 +792,7 @@ const NotePage = () => {
             timeValue = "9:00 PM";
             break;
           case "custom":
-            timeValue = "Custom Time"; // User can edit this placeholder
+            timeValue = "Custom Time";
             break;
           default:
             timeValue = suggestion.description || suggestion.id;
@@ -668,10 +803,9 @@ const NotePage = () => {
         const newContent = `${beforeText}#time{${timeValue}}${afterText}`;
 
         setContent(newContent);
-        setShowLocationSuggestions(false);
+        setShowTimePicker(false);
         setSuggestionType(null);
 
-        // Set focus back to textarea
         setTimeout(() => {
           textareaRef.current.focus();
           const newCursorPos =
@@ -682,7 +816,6 @@ const NotePage = () => {
       }
 
       default:
-        // Should not get here, but just in case
         setShowLocationSuggestions(false);
         setSuggestionType(null);
     }
@@ -693,25 +826,20 @@ const NotePage = () => {
     setShowLocationModal(true);
   };
 
-  // Function to highlight locations in the textarea with preserved whitespace
   const renderHighlightedContent = () => {
     if (!content) return [];
 
-    // Get the locations from the map component
     const locations = mapViewRef.current?.getLocations?.() || [];
 
     const parts = [];
     let lastIndex = 0;
 
-    // Create combined regex to match all special types
     const combinedRegex =
       /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
     let match;
 
-    // Get route information if available
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
-    
-    // Track the current section/day based on date position
+
     let currentSection = "before";
     if (
       currentRouteDay &&
@@ -721,21 +849,22 @@ const NotePage = () => {
       currentSection = currentRouteDay;
     }
 
-    // Create a map of location->route for quick lookup when showing All Days routes
     const locationToRouteMap = {};
-    if (routeInfo && routeInfo.legs && routeInfo.total && routeInfo.total.day === "All days") {
-      routeInfo.legs.forEach(leg => {
-        // Extract just the location name without the day prefix if present
-        const fromName = leg.from.replace(/^\[[^\]]+\]\s*/, '');
+    if (
+      routeInfo &&
+      routeInfo.legs &&
+      routeInfo.total &&
+      routeInfo.total.day === "All days"
+    ) {
+      routeInfo.legs.forEach((leg) => {
+        const fromName = leg.from.replace(/^\[[^\]]+\]\s*/, "");
         locationToRouteMap[fromName] = leg;
       });
     }
 
-    // Track the current opacity state based on dates
     let currentOpacity = 1;
 
     while ((match = combinedRegex.exec(content)) !== null) {
-      // Add text before the match with whitespace preserved
       if (match.index > lastIndex) {
         const textBefore = content.substring(lastIndex, match.index);
         parts.push(
@@ -750,13 +879,10 @@ const NotePage = () => {
 
       const matchedText = match[0];
 
-      // Handle date mentions - use this to determine current section
       if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
 
-        // Check if the date is in the past
         try {
-          // Parse the date value - handle both MM/DD/YYYY and DD/MM/YYYY formats
           let dateObj;
           if (dateValue.includes("/")) {
             const [first, second, year] = dateValue.split("/");
@@ -765,9 +891,8 @@ const NotePage = () => {
             dateObj = new Date(dateValue);
           }
 
-          // Update current opacity based on date
           const today = new Date();
-          today.setHours(0, 0, 0, 0); // Reset time portion for date-only comparison
+          today.setHours(0, 0, 0, 0);
 
           const isPast = !isNaN(dateObj.getTime()) && dateObj < today;
           if (isPast) {
@@ -776,30 +901,23 @@ const NotePage = () => {
             currentOpacity = 1;
           }
         } catch (e) {
-          // If parsing fails, assume it's not a past date
           console.error("Date parsing error:", e);
         }
 
-        // Format the date for display in DD/MM/YYYY format
         const formattedDate = (() => {
           try {
-            // Parse the date value
             let parsedDate;
             if (dateValue.includes("/")) {
               const [first, second, year] = dateValue.split("/");
-              // Try to intelligently determine the format
               if (parseInt(first) > 12) {
-                // Already in DD/MM/YYYY format
                 return dateValue;
               } else {
-                // Convert from MM/DD/YYYY to DD/MM/YYYY
                 parsedDate = new Date(`${year}-${second}-${first}`);
               }
             } else {
               parsedDate = new Date(dateValue);
             }
 
-            // Format as DD/MM/YYYY
             if (!isNaN(parsedDate.getTime())) {
               const day = parsedDate.getDate().toString().padStart(2, "0");
               const month = (parsedDate.getMonth() + 1)
@@ -808,10 +926,10 @@ const NotePage = () => {
               const year = parsedDate.getFullYear();
               return `${day}/${month}/${year}`;
             }
-            return dateValue; // If parsing fails, return original
+            return dateValue;
           } catch (e) {
             console.error("Date formatting error:", e);
-            return dateValue; // If error, return original
+            return dateValue;
           }
         })();
 
@@ -843,20 +961,15 @@ const NotePage = () => {
           </span>
         );
 
-        // Update the current section for subsequent locations
         currentSection = dateValue;
-      }
-      // Handle location mentions
-      else if (matchedText.startsWith("@location")) {
+      } else if (matchedText.startsWith("@location")) {
         const locationName = match[2];
 
-        // Find the corresponding location in the map data to get consistent naming
         const correspondingMapLocation = locations.find(
           (loc) =>
             loc.locationName === locationName || loc.name === locationName
         );
 
-        // Use the preferred name (map name if available, otherwise original name)
         const displayName = correspondingMapLocation
           ? correspondingMapLocation.name ||
             correspondingMapLocation.locationName
@@ -906,33 +1019,31 @@ const NotePage = () => {
           </span>
         );
 
-        // Add route information for locations based on route type
         if (routeInfo && routeInfo.legs && routeInfo.total) {
           let routeLeg = null;
-          
-          // Check if we have an "All days" route with the location map
-          if (routeInfo.total.day === "All days" && locationToRouteMap[displayName]) {
+
+          if (
+            routeInfo.total.day === "All days" &&
+            locationToRouteMap[displayName]
+          ) {
             routeLeg = locationToRouteMap[displayName];
-          } 
-          // Otherwise, check if the route belongs to the current section/day
-          else {
+          } else {
             const isRelevantRoute =
               currentRouteDay === undefined ||
               routeInfo.total.day === currentSection ||
-              (routeInfo.total.day === "All days"); // Always include all-days routes
+              routeInfo.total.day === "All days";
 
             if (isRelevantRoute) {
-              // For named day routes, find the exact match
               routeLeg = routeInfo.legs.find(
-                leg => leg.from.endsWith(displayName) || leg.from === displayName
+                (leg) =>
+                  leg.from.endsWith(displayName) || leg.from === displayName
               );
             }
           }
 
           if (routeLeg) {
-            // Extract just the location name without the day prefix if present
-            const destinationName = routeLeg.to.replace(/^\[[^\]]+\]\s*/, '');
-            
+            const destinationName = routeLeg.to.replace(/^\[[^\]]+\]\s*/, "");
+
             parts.push(
               <span
                 key={`route-${match.index}`}
@@ -958,16 +1069,12 @@ const NotePage = () => {
             );
           }
         }
-      }
-      // Handle time mentions
-      else if (matchedText.startsWith("#time")) {
+      } else if (matchedText.startsWith("#time")) {
         const timeValue = match[4];
         const timePosition = match.index;
 
-        // Check if time is within business hours
         const isOpen = isWithinBusinessHours(timeValue);
 
-        // Create a wrapper that holds both the time and weather data
         const timeElement = (
           <span
             key={`time-${match.index}`}
@@ -988,9 +1095,8 @@ const NotePage = () => {
                 d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
               />
             </svg>
-            {timeValue}   
+            {timeValue}
 
-            {/* Add warning if outside business hours */}
             {showPreview && !isOpen && (
               <span className="ml-2 bg-amber-400/45 text-amber-700 dark:bg-amber-900/30 dark:text-amber-500 text-xs px-2 py-0.5 rounded flex items-center">
                 <svg
@@ -1001,7 +1107,7 @@ const NotePage = () => {
                 >
                   <path
                     fillRule="evenodd"
-                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z"
+                    d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z"
                     clipRule="evenodd"
                   />
                 </svg>
@@ -1010,12 +1116,10 @@ const NotePage = () => {
             )}
           </span>
         );
-        
-        // Only add weather if it's enabled and available for this time position
+
         const hasWeatherData = showWeather && weatherData[timePosition];
 
         if (hasWeatherData) {
-          // Weather display logic remains unchanged
           const data = weatherData[timePosition].weather;
           parts.push(
             <span
@@ -1052,7 +1156,6 @@ const NotePage = () => {
                     <span className="capitalize text-xs">
                       {"-" + data.description}
                     </span>
-                    {/* Always display precipitation indicator, even if null (show as 0%) */}
                     <span className="ml-1.5 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 text-xs px-1.5 py-0.5 rounded-full flex items-center">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -1101,7 +1204,6 @@ const NotePage = () => {
       lastIndex = match.index + match[0].length;
     }
 
-    // Add the remaining text with whitespace preserved
     if (lastIndex < content.length) {
       const textAfter = content.substring(lastIndex);
       parts.push(
@@ -1117,27 +1219,21 @@ const NotePage = () => {
     return parts;
   };
 
-  // Add this ref for the MapView component
   const mapViewRef = useRef(null);
 
-  // Handle route changes from MapView component
   const handleRouteChange = (hasRoute, day) => {
-    // If a route was created, show preview mode
     if (!showPreview && hasRoute) {
       setShowPreview(true);
     }
 
-    // Store the day information in a state variable
     setCurrentRouteDay(day);
 
-    // Force re-render of preview content
     setPreviewKey((prevKey) => prevKey + 1);
   };
 
   const handleDateSelect = (selectedDate) => {
     if (!textareaRef.current) return;
 
-    // Extract the text from the current line up to the cursor
     const textBeforeCursor = content.substring(0, cursorPosition);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
@@ -1145,10 +1241,8 @@ const NotePage = () => {
     const exclamationIndex = currentLine.lastIndexOf("!");
     if (exclamationIndex === -1) return;
 
-    // Get the absolute position of ! in the content
     const absoluteExclamationPosition = currentLineStart + exclamationIndex;
 
-    // Format the date in DD/MM/YYYY format if it's a Date object
     let formattedDate = selectedDate;
     if (selectedDate instanceof Date) {
       const day = selectedDate.getDate().toString().padStart(2, "0");
@@ -1157,7 +1251,6 @@ const NotePage = () => {
       formattedDate = `${day}/${month}/${year}`;
     }
 
-    // Create the date value
     const beforeText = content.substring(0, absoluteExclamationPosition);
     const afterText = content.substring(cursorPosition);
     const newContent = `${beforeText}!date{${formattedDate}}${afterText}`;
@@ -1165,7 +1258,6 @@ const NotePage = () => {
     setContent(newContent);
     setShowDatePicker(false);
 
-    // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
       const newCursorPos =
@@ -1177,7 +1269,6 @@ const NotePage = () => {
   const handleTimeSelect = (selectedTime) => {
     if (!textareaRef.current) return;
 
-    // Extract the text from the current line up to the cursor
     const textBeforeCursor = content.substring(0, cursorPosition);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
@@ -1185,10 +1276,8 @@ const NotePage = () => {
     const hashIndex = currentLine.lastIndexOf("#");
     if (hashIndex === -1) return;
 
-    // Get the absolute position of # in the content
     const absoluteHashPosition = currentLineStart + hashIndex;
 
-    // Create the time value
     const beforeText = content.substring(0, absoluteHashPosition);
     const afterText = content.substring(cursorPosition);
     const newContent = `${beforeText}#time{${selectedTime}}${afterText}`;
@@ -1196,7 +1285,6 @@ const NotePage = () => {
     setContent(newContent);
     setShowTimePicker(false);
 
-    // Set focus back to textarea
     setTimeout(() => {
       textareaRef.current.focus();
       const newCursorPos =
@@ -1205,53 +1293,40 @@ const NotePage = () => {
     }, 10);
   };
 
-  // Add this function to NotePage component
   const fetchAllWeatherData = async () => {
-    // Toggle weather display
     const newWeatherState = !showWeather;
     setShowWeather(newWeatherState);
 
-    // If turning off weather, just exit early
     if (!newWeatherState) {
-      // Force re-render of preview content without weather
       setPreviewKey((prevKey) => prevKey + 1);
       return;
     }
 
-    // Always set preview mode when showing weather
     if (!showPreview) {
       setShowPreview(true);
     }
 
-    // Always try to fetch new weather data regardless of whether we already have data
     setIsLoadingWeather(true);
 
-    // Get the detailed location data from the map component if available
     const mapLocations = mapViewRef.current?.getLocations?.() || [];
 
-    // Extract all location and time mentions
     const locationRegex = /@location\{([^}]+)\}/g;
     const timeRegex = /#time\{([^}]+)\}/g;
 
     const locationMatches = [...content.matchAll(locationRegex)].map(
       (match) => {
         const name = match[1];
-        // Try to find the enhanced location data from the map
         const mapLocation = mapLocations.find(
           (loc) => loc.locationName === name || loc.name === name
         );
 
-        // Create a complete location object that includes all possible coordinate formats
         return {
           name,
           position: match.index,
-          // Use the direct coordinates from map location if available
           lat: mapLocation?.lat || mapLocation?.coordinates?.lat || null,
           lng: mapLocation?.lng || mapLocation?.coordinates?.lng || null,
-          // Also include the address for geocoding fallback
           address:
             mapLocation?.address || mapLocation?.formattedAddress || null,
-          // Include the full coordinates object
           coordinates:
             mapLocation?.coordinates ||
             (mapLocation?.lat && mapLocation?.lng
@@ -1275,26 +1350,21 @@ const NotePage = () => {
       return;
     }
 
-    // Find time-location pairs based on proximity in the text
     const timesToFetch = [];
 
     timeMatches.forEach((time) => {
-      // Find the closest location (either before OR after the time)
       let closestLocation = null;
       let minDistance = Infinity;
 
       locationMatches.forEach((loc) => {
-        // Consider all locations, not just those that come before
         const distance = Math.abs(time.position - loc.position);
         if (distance < minDistance && distance < 500) {
-          // Within reasonable distance
           minDistance = distance;
           closestLocation = loc;
         }
       });
 
       if (closestLocation) {
-        // Get date context for better weather forecasting
         const dateContext = getDateContextForTime(time.position);
         const timeContext = dateContext
           ? `${dateContext} ${time.value}`
@@ -1302,13 +1372,11 @@ const NotePage = () => {
 
         timesToFetch.push({
           time: time.value,
-          timeContext, // Combined date+time for more accurate forecasts
+          timeContext,
           location: {
             name: closestLocation.name,
-            // Pass lat/lng directly in the location object
             lat: closestLocation.lat,
             lng: closestLocation.lng,
-            // Also include other properties for fallbacks
             address: closestLocation.address,
             coordinates: closestLocation.coordinates,
           },
@@ -1327,10 +1395,8 @@ const NotePage = () => {
       return;
     }
 
-    // Fetch weather data for each time-location pair
     const weatherPromises = timesToFetch.map(async (item) => {
       try {
-        // Pass the full location object directly
         const weather = await getWeatherForecast(
           item.location,
           item.timeContext
@@ -1362,7 +1428,6 @@ const NotePage = () => {
 
     console.log("Weather results:", weatherResults);
 
-    // Convert to object with position-based keys for easy lookup
     const weatherDataMap = {};
     weatherResults.forEach((result) => {
       weatherDataMap[result.timePosition] = result;
@@ -1383,18 +1448,14 @@ const NotePage = () => {
         } locations`,
         "info"
       );
-      // Force re-render of preview content
       setPreviewKey((prevKey) => prevKey + 1);
     }
   };
 
-  // Add a helper function to extract date context for each time
   const getDateContextForTime = (timePosition) => {
-    // Extract all date mentions
     const dateRegex = /!date\{([^}]+)\}/g;
     const dateMatches = [...content.matchAll(dateRegex)];
 
-    // Find the closest date before this time
     let closestDate = null;
     let minDistance = Infinity;
 
@@ -1404,7 +1465,7 @@ const NotePage = () => {
         const distance = timePosition - datePosition;
         if (distance < minDistance) {
           minDistance = distance;
-          closestDate = match[1]; // The date value
+          closestDate = match[1];
         }
       }
     });
@@ -1417,12 +1478,10 @@ const NotePage = () => {
       <Navbar userInfo={userInfo} />
 
       <div className="flex flex-col px-2 h-[calc(100vh-64px)] pt-5">
-        {/* Resizable split pane container */}
         <div
           ref={splitPaneRef}
           className="flex flex-1 bg-white dark:bg-slate-800 mx-4 mb-3 rounded-lg shadow overflow-hidden"
         >
-          {/* Left panel - Note editing */}
           <div
             className="overflow-auto flex flex-col h-full"
             style={{ width: `${splitPosition}%` }}
@@ -1461,7 +1520,6 @@ const NotePage = () => {
                     <label className="input-label">CONTENT</label>
 
                     <div className="flex gap-2">
-                      {/* Weather forecast button - only show when map view is active */}
                       {activeTab === "map" && (
                         <button
                           onClick={fetchAllWeatherData}
@@ -1493,18 +1551,16 @@ const NotePage = () => {
                         </button>
                       )}
 
-                      {/* Edit/Preview button */}
                       <button
                         onClick={() => {
                           setShowPreview(!showPreview);
-                          // If turning off preview mode, also turn off weather
                           if (showPreview === true && showWeather === true) {
                             setShowWeather(false);
                           }
                         }}
                         className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
                           showPreview
-                            ? "bg-blue-500 text-white" // Same blue styling as active weather button
+                            ? "bg-blue-500 text-white"
                             : "bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-500"
                         }`}
                       >
@@ -1537,11 +1593,10 @@ const NotePage = () => {
                           }}
                         />
 
-                        {/* Location suggestions dropdown positioned below cursor line */}
                         {showLocationSuggestions &&
                           locationSuggestions.length > 0 && (
                             <div
-                              className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto" // Changed to fixed
+                              className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
                               style={{
                                 top: `${cursorCoordinates.top}px`,
                                 left: `${cursorCoordinates.left}px`,
@@ -1578,7 +1633,6 @@ const NotePage = () => {
                             </div>
                           )}
 
-                        {/* Date picker popup */}
                         <DatePicker
                           isOpen={showDatePicker}
                           onSelect={handleDateSelect}
@@ -1586,7 +1640,6 @@ const NotePage = () => {
                           position={cursorCoordinates}
                         />
 
-                        {/* Time picker popup */}
                         <TimePicker
                           isOpen={showTimePicker}
                           onSelect={handleTimeSelect}
@@ -1600,7 +1653,6 @@ const NotePage = () => {
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                     Tip 1: Type @ for locations, ! for dates, and # for times
                   </div>
-                  {/* Tooltip for weather feature */}
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
                     Tip 2: Weather works with nearby #time and @location tags
                   </div>
@@ -1611,8 +1663,121 @@ const NotePage = () => {
                     <label className="input-label block mb-2">TAGS</label>
                     <TagInput tags={tags} setTags={setTags} />
                   </div>
+                </div>
 
-                  {/* Updated save button - smaller with icon */}
+                {/* Attachments Section */}
+                <div className="mt-4">
+                  <label className="input-label block mb-2">ATTACHMENTS</label>
+                  <button
+                    onClick={handleAddAttachmentClick}
+                    disabled={isUploading}
+                    className="flex items-center gap-1 text-xs px-3 py-1.5 mb-2 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                  >
+                    {isUploading ? (
+                      <>
+                        <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500 dark:border-blue-400 mr-1"></span>
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <MdAttachFile className="text-sm" />
+                        Add Files
+                      </>
+                    )}
+                  </button>
+                  {/* Hidden file input */}
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    multiple
+                    accept="image/*,application/pdf" // Accept images and PDFs
+                    onChange={handleFileChange}
+                    style={{ display: "none" }}
+                  />
+
+                  {/* Display Attachments */}
+                  {attachments.length > 0 || pendingAttachments.length > 0 ? (
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {/* Show existing attachments (those already in the database) */}
+                      {attachments
+                        .filter(
+                          (att) =>
+                            !pendingAttachmentDeletes.includes(att.fileId)
+                        )
+                        .map((att) => (
+                          <div
+                            key={att.fileId}
+                            className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-600 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-500"
+                          >
+                            {att.contentType?.startsWith("image/") ? (
+                              <MdImage className="text-blue-500 dark:text-blue-400" />
+                            ) : att.contentType === "application/pdf" ? (
+                              <MdPictureAsPdf className="text-red-500 dark:text-red-400" />
+                            ) : (
+                              <MdAttachFile />
+                            )}
+                            <span
+                              className="truncate max-w-[150px]"
+                              title={att.filename}
+                              onClick={() => handleViewAttachment(att)}
+                            >
+                              {att.filename}
+                            </span>
+                            {isEditMode && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteAttachment(att.fileId, false);
+                                }}
+                                className="ml-1 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                                title="Delete Attachment"
+                              >
+                                <MdClose size={14} />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+
+                      {/* Show pending attachments (locally stored, not yet uploaded) */}
+                      {pendingAttachments.map((att) => (
+                        <div
+                          key={att.id}
+                          className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-600 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-500 border border-dashed border-blue-300 dark:border-blue-700"
+                        >
+                          {att.contentType?.startsWith("image/") ? (
+                            <MdImage className="text-blue-500 dark:text-blue-400" />
+                          ) : att.contentType === "application/pdf" ? (
+                            <MdPictureAsPdf className="text-red-500 dark:text-red-400" />
+                          ) : (
+                            <MdAttachFile />
+                          )}
+                          <span
+                            className="truncate max-w-[150px]"
+                            title={`${att.filename} (pending upload)`}
+                          >
+                            {att.filename}{" "}
+                            <span className="text-blue-500 dark:text-blue-400">
+                              (pending)
+                            </span>
+                          </span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteAttachment(att.id, true);
+                            }}
+                            className="ml-1 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                            title="Remove Pending Attachment"
+                          >
+                            <MdClose size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      No attachments yet.
+                    </p>
+                  )}
                   <div className="flex items-end justify-end">
                     <button
                       className="flex items-center gap-1 px-4 p-2 bg-primary text-white text-sm rounded hover:bg-blue-600 disabled:opacity-70"
@@ -1630,7 +1795,6 @@ const NotePage = () => {
             </div>
           </div>
 
-          {/* Resizer handle */}
           <div
             className="w-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-col-resize flex items-center justify-center"
             onMouseDown={() => setIsDragging(true)}
@@ -1638,12 +1802,10 @@ const NotePage = () => {
             <MdDragHandle className="text-slate-400 dark:text-slate-500" />
           </div>
 
-          {/* Right panel - Map/Chat tabs */}
           <div
             className="overflow-auto"
             style={{ width: `${100 - splitPosition}%` }}
           >
-            {/* Tab buttons */}
             <div className="flex border-b dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800 z-10">
               <button
                 className={`flex-1 py-3 text-center font-medium text-sm ${
@@ -1679,7 +1841,6 @@ const NotePage = () => {
               </button>
             </div>
 
-            {/* Tab content */}
             <div className="p-2">
               {activeTab === "map" && (
                 <div className="h-[calc(100vh-180px)]">
@@ -1710,7 +1871,6 @@ const NotePage = () => {
         </div>
       </div>
 
-      {/* Toast positioned with higher z-index */}
       <div className="fixed top-8 right-8 z-50">
         <Toast
           isShown={showToastMsg.isShown}
@@ -1720,11 +1880,16 @@ const NotePage = () => {
         />
       </div>
 
-      {/* Location details modal */}
       <LocationModal
         isOpen={showLocationModal}
         onClose={() => setShowLocationModal(false)}
         location={selectedLocation}
+      />
+
+      <AttachmentViewerModal
+        isOpen={showAttachmentModal}
+        onClose={modalCloseHandler}
+        attachment={selectedAttachment}
       />
     </>
   );
