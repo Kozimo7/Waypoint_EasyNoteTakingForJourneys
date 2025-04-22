@@ -299,6 +299,29 @@ conn.once('open', () => {
         return res.status(400).json({ error: true, message: "Note not found" });
       }
 
+      // Delete attachment files from GridFS
+      for (const fileId of note.attachments) {
+        try {
+          // Convert fileId string to ObjectId
+          const objectId = new mongoose.Types.ObjectId(fileId.fileId);
+          
+          // Check if file exists before deletion
+          const file = await gridfsBucket.find({ _id: objectId }).toArray();
+          if (file.length === 0) {
+            console.log(`Warning: File ${fileId.fileId} not found in GridFS, skipping deletion`);
+            continue;
+          }
+          
+          // Delete the file
+          await gridfsBucket.delete(objectId);
+          console.log(`Successfully deleted file ${fileId.fileId}`);
+        } catch (error) {
+          // Log error but continue with other files
+          console.error(`Error deleting file ${fileId.fileId}: ${error.message}`);
+          // Don't throw the error - we want to continue with other files
+        }
+      }
+
       await note.deleteOne({ _id: noteId, userId: user._id });
 
       return res.json({
@@ -494,23 +517,33 @@ conn.once('open', () => {
 
     try {
       const fileObjectId = new mongoose.Types.ObjectId(fileId);
-      const note = await Note.findOne({ _id: noteId, userId: user._id });
+      
+      // Use findOneAndUpdate to atomically update the document
+      // This avoids the version conflict by doing the update in a single operation
+      const result = await Note.findOneAndUpdate(
+        { 
+          _id: noteId, 
+          userId: user._id,
+          "attachments.fileId": fileObjectId  // Make sure the attachment exists
+        },
+        { 
+          $pull: { attachments: { fileId: fileObjectId } },  // Remove the matching attachment
+          $set: { updatedOn: new Date() }  // Update the timestamp
+        },
+        { new: true }  // Return the updated document
+      );
 
-      if (!note) {
-        return res.status(404).json({ error: true, message: "Note not found" });
+      if (!result) {
+        return res.status(404).json({ error: true, message: "Note or attachment not found" });
       }
 
-      const attachmentIndex = note.attachments.findIndex(att => att.fileId.equals(fileObjectId));
-
-      if (attachmentIndex === -1) {
-        return res.status(404).json({ error: true, message: "Attachment not found on this note" });
+      // Only try to delete the file from GridFS after successfully updating the document
+      try {
+        await gridfsBucket.delete(fileObjectId);
+      } catch (gridFsError) {
+        console.warn(`GridFS delete warning: File ${fileId} might have already been deleted or not found.`);
+        // Continue execution even if GridFS deletion fails
       }
-
-      await gridfsBucket.delete(fileObjectId);
-
-      note.attachments.splice(attachmentIndex, 1);
-      note.updatedOn = new Date();
-      await note.save();
 
       res.json({ error: false, message: "Attachment deleted successfully" });
 
@@ -518,10 +551,6 @@ conn.once('open', () => {
       console.error("Delete attachment error:", error);
       if (error instanceof mongoose.Error.CastError) {
         return res.status(400).json({ error: true, message: 'Invalid file or note ID format' });
-      }
-      if (error.name === 'MongoGridFSChunkError' || error.message.includes('File not found')) {
-        console.warn(`GridFS delete warning: File ${fileId} might have already been deleted or not found.`);
-        return res.status(404).json({ error: true, message: "Attachment file not found in storage." });
       }
       res.status(500).json({ error: true, message: "Internal Server Error" });
     }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import moment from "moment";
-import { MdOutlinePushPin, MdDelete, MdTag, MdColorLens } from "react-icons/md";
+import { MdOutlinePushPin, MdDelete, MdTag, MdColorLens, MdAttachFile } from "react-icons/md";
 
 // Color palette options
 const colors = [
@@ -68,6 +68,7 @@ const NoteCard = ({
   onTagClick,
   onColorChange,
   colorIndex = 0,
+  attachments = [], // Add this prop
 }) => {
   const [showColorPalette, setShowColorPalette] = useState(false);
   const colorPaletteRef = useRef(null);
@@ -122,12 +123,12 @@ const NoteCard = ({
       .replace(/#time\{([^}]+)\}/g, '🕒 $1');
     
     // Truncate if needed - increased character limit since we're using more space
-    return cleaned.length > 160 ? cleaned.slice(0, 160) + '...' : cleaned;
+    return cleaned.length > 200 ? cleaned.slice(0, 200) + '...' : cleaned;
   };
 
   return (
     <div
-      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[220px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
+      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[260px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
       onClick={handleCardClick}
     >
       {/* Card Header */}
@@ -157,7 +158,7 @@ const NoteCard = ({
 
       {/* Card Footer */}
       <div className="flex items-center justify-between mt-auto pt-2">
-        <div className="flex flex-wrap gap-1 overflow-hidden" style={{maxWidth: "calc(100% - 80px)"}}>
+        <div className="flex flex-wrap gap-1 overflow-hidden" style={{maxWidth: "calc(100% - 110px)"}}>
           {/* Display tags with "show more" indicator when needed */}
           {tags && tags.length > 0 && (
             <>
@@ -187,6 +188,21 @@ const NoteCard = ({
         </div>
 
         <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
+          {/* Attachment indicator */}
+          {attachments && attachments.length > 0 && (
+            <div className="relative" title={`${attachments.length} attachment${attachments.length !== 1 ? 's' : ''}`}>
+              <MdAttachFile 
+                className="text-xl icon-btn text-slate-500/85 hover:text-slate-600/85 dark:hover:text-slate-300 dark:text-slate-400"
+                data-ignore-card-click="true"
+              />
+              {attachments.length > 1 && (
+                <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+                  {attachments.length}
+                </span>
+              )}
+            </div>
+          )}
+          
           {/* Color picker button */}
           <div className="relative">
             <MdColorLens

@@ -303,17 +303,18 @@ const sortNotes = (notes, type) => {
               <NoteCard
                 key={item._id}
                 title={item.title}
-                date={item.updatedOn || item.createdOn} // Use updatedOn if available, otherwise fallback to createdOn
+                date={item.updatedOn || item.createdOn}
                 content={item.content}
                 tags={item.tags || []}
                 isPinned={item.isPinned}
                 colorIndex={item.colorIndex || 0}
+                attachments={item.attachments || []} // Pass attachments array
                 onEdit={() => handleEdit(item)}
                 onDelete={() => handleDeleteClick(item)}
                 onPinNote={() => updateIsPinned(item)}
                 onTagClick={handleTagClick}
                 onColorChange={(colorIndex) => updateNoteColor(item, colorIndex)}
-              />
+            />
             ))}
           </div>
         ) : (

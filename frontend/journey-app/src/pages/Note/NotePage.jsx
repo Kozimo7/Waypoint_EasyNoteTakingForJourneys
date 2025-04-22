@@ -439,17 +439,17 @@ const NotePage = () => {
       setPendingAttachments((prev) =>
         prev.filter((att) => att.id !== attachmentId)
       );
-      
+
       // Show toast for pending attachment removal
       showToastMessage("Pending attachment removed", "delete");
     } else {
-      setPendingAttachmentDeletes((prev) => [...prev, attachmentId]);
-      setAttachments((prev) =>
-        prev.filter((att) => att.fileId !== attachmentId)
-      );
-      
-      // Show toast for existing attachment deletion
-      showToastMessage("Attachment marked for deletion", "delete");
+      // Only add to pendingAttachmentDeletes, don't filter from attachments array
+      if (!pendingAttachmentDeletes.includes(attachmentId)) {
+        setPendingAttachmentDeletes((prev) => [...prev, attachmentId]);
+        
+        // Show toast for existing attachment deletion
+        showToastMessage("Attachment marked for deletion", "delete");
+      }
     }
   };
 
@@ -488,7 +488,10 @@ const NotePage = () => {
     const cursorPos = e.target.selectionStart;
     setCursorPosition(cursorPos);
 
+    // Check if cursor is at the beginning of line or right after certain characters
     const prevChar = cursorPos > 0 ? newContent[cursorPos - 1] : "";
+    
+    // Special case for newline - clear all suggestions
     if (prevChar === "\n") {
       setShowLocationSuggestions(false);
       setSuggestionType(null);
@@ -497,6 +500,7 @@ const NotePage = () => {
       return;
     }
 
+    // Clear suggestions after typing a space following a closing brace
     if (prevChar === " ") {
       const textBeforeCursor = newContent.substring(0, cursorPos - 1);
       if (textBeforeCursor.match(/\}$/)) {
@@ -508,116 +512,97 @@ const NotePage = () => {
       }
     }
 
+    // Check if the character immediately before cursor is a trigger character
+    if (prevChar === "@") {
+      calculateCursorPosition(newContent, cursorPos - 1);
+      fetchLocationSuggestions(""); // Initialize with empty string to show all suggestions
+      setShowLocationSuggestions(true);
+      setSuggestionType("location");
+      setShowDatePicker(false);
+      setShowTimePicker(false);
+      return;
+    }
+    
+    if (prevChar === "!") {
+      calculateCursorPosition(newContent, cursorPos - 1);
+      setShowLocationSuggestions(false);
+      setShowDatePicker(true);
+      setShowTimePicker(false);
+      setSuggestionType("date");
+      return;
+    }
+    
+    if (prevChar === "#") {
+      calculateCursorPosition(newContent, cursorPos - 1);
+      setShowLocationSuggestions(false);
+      setShowDatePicker(false);
+      setShowTimePicker(true);
+      setSuggestionType("time");
+      return;
+    }
+    
+    if (prevChar === "$") {
+      calculateCursorPosition(newContent, cursorPos - 1);
+      const fileOptions = [
+        ...attachments.map(att => ({
+          id: att.fileId,
+          description: att.filename,
+          attachment: att,
+        })),
+        ...pendingAttachments.map(att => ({
+          id: att.id,
+          description: `${att.filename} (pending)`,
+          attachment: att,
+          isPending: true,
+        })),
+      ];
+      
+      setLocationSuggestions(fileOptions);
+      setShowLocationSuggestions(true);
+      setSuggestionType("file");
+      setShowDatePicker(false);
+      setShowTimePicker(false);
+      return;
+    }
+
+    // Check if we're typing after a trigger character (handling multi-character input)
     const textBeforeCursor = newContent.substring(0, cursorPos);
     const currentLineStart = textBeforeCursor.lastIndexOf("\n") + 1;
     const currentLine = textBeforeCursor.substring(currentLineStart);
 
+    // For location suggestions (typing after @)
     const atIndex = currentLine.lastIndexOf("@");
-    if (atIndex !== -1 && cursorPos > currentLineStart + atIndex) {
-      const textFromSymbolToCursor = currentLine.substring(
-        atIndex,
-        currentLine.length
-      );
-      const hasCompleteBrackets =
-        textFromSymbolToCursor.includes("{") &&
-        textFromSymbolToCursor.includes("}");
-
-      if (hasCompleteBrackets) {
-        setShowLocationSuggestions(false);
-        setSuggestionType(null);
-        return;
+    if (atIndex !== -1 && cursorPos > currentLineStart + atIndex + 1) {
+      const textFromSymbolToCursor = currentLine.substring(atIndex, currentLine.length);
+      
+      // Check if we're between the opening and closing brackets
+      if (textFromSymbolToCursor.includes("{") && !textFromSymbolToCursor.includes("}")) {
+        return; // We're inside a tag definition, don't trigger suggestions
       }
-
-      const term = currentLine.substring(atIndex + 1).trim();
-      calculateCursorPosition(
-        newContent,
-        cursorPos,
-        currentLineStart + atIndex
-      );
-
-      if (term.length > 0) {
-        fetchLocationSuggestions(term);
-        setShowLocationSuggestions(true);
-        setSuggestionType("location");
-        setShowDatePicker(false);
-        setShowTimePicker(false);
+      
+      // Check if we're after a complete tag
+      if (textFromSymbolToCursor.includes("{") && textFromSymbolToCursor.includes("}")) {
+        // Do nothing and let other symbols be checked
       } else {
-        setShowLocationSuggestions(false);
+        // We're typing after @ but haven't completed the tag yet
+        const term = currentLine.substring(atIndex + 1).trim();
+        calculateCursorPosition(newContent, cursorPos, currentLineStart + atIndex);
+        
+        if (term.length > 0) {
+          fetchLocationSuggestions(term);
+          setShowLocationSuggestions(true);
+          setSuggestionType("location");
+          setShowDatePicker(false);
+          setShowTimePicker(false);
+          return;
+        }
       }
-      return;
     }
 
-    const exclamationIndex = currentLine.lastIndexOf("!");
-    if (
-      exclamationIndex !== -1 &&
-      cursorPos > currentLineStart + exclamationIndex
-    ) {
-      const textFromSymbolToCursor = currentLine.substring(
-        exclamationIndex,
-        currentLine.length
-      );
-      const hasCompleteBrackets =
-        textFromSymbolToCursor.includes("{") &&
-        textFromSymbolToCursor.includes("}");
+    // Similar handling for other triggers if needed
+    // ...
 
-      if (hasCompleteBrackets) {
-        setShowDatePicker(false);
-        setSuggestionType(null);
-        return;
-      }
-
-      const term = currentLine.substring(exclamationIndex + 1).trim();
-      calculateCursorPosition(
-        newContent,
-        cursorPos,
-        currentLineStart + exclamationIndex
-      );
-
-      if (term.length >= 0) {
-        setShowLocationSuggestions(false);
-        setShowDatePicker(true);
-        setShowTimePicker(false);
-        setSuggestionType("date");
-      } else {
-        setShowDatePicker(false);
-      }
-      return;
-    }
-
-    const hashIndex = currentLine.lastIndexOf("#");
-    if (hashIndex !== -1 && cursorPos > currentLineStart + hashIndex) {
-      const textFromSymbolToCursor = currentLine.substring(
-        hashIndex,
-        currentLine.length
-      );
-      const hasCompleteBrackets =
-        textFromSymbolToCursor.includes("{") &&
-        textFromSymbolToCursor.includes("}");
-
-      if (hasCompleteBrackets) {
-        setShowTimePicker(false);
-        setSuggestionType(null);
-        return;
-      }
-
-      const term = currentLine.substring(hashIndex + 1).trim();
-      calculateCursorPosition(
-        newContent,
-        cursorPos,
-        currentLineStart + hashIndex
-      );
-
-      if (term.length >= 0) {
-        setShowLocationSuggestions(false);
-        setShowDatePicker(false);
-        setShowTimePicker(true);
-        setSuggestionType("time");
-      } else {
-        setShowTimePicker(false);
-      }
-      return;
-    }
-
+    // If none of the above conditions match, hide all suggestions
     setShowLocationSuggestions(false);
     setSuggestionType(null);
     setShowDatePicker(false);
@@ -815,6 +800,32 @@ const NotePage = () => {
         break;
       }
 
+      case "file": {
+        const dollarIndex = currentLine.lastIndexOf("$");
+        if (dollarIndex === -1) return;
+
+        const absoluteDollarPosition = currentLineStart + dollarIndex;
+
+        // Just use the description directly, removing the (pending) part if present
+        const fileValue = suggestion.description.split(" (pending)")[0];
+
+        const beforeText = content.substring(0, absoluteDollarPosition);
+        const afterText = content.substring(cursorPosition);
+        const newContent = `${beforeText}$file{${fileValue}}${afterText}`;
+
+        setContent(newContent);
+        setShowLocationSuggestions(false);
+        setSuggestionType(null);
+
+        setTimeout(() => {
+          textareaRef.current.focus();
+          const newCursorPos =
+            absoluteDollarPosition + `$file{${fileValue}}`.length;
+          textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
+        }, 10);
+        break;
+      }
+
       default:
         setShowLocationSuggestions(false);
         setSuggestionType(null);
@@ -834,8 +845,9 @@ const NotePage = () => {
     const parts = [];
     let lastIndex = 0;
 
+    // Update regex to include file references
     const combinedRegex =
-      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\})/g;
+      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\}|\$file\{([^}]+)\})/g;
     let match;
 
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
@@ -879,7 +891,60 @@ const NotePage = () => {
 
       const matchedText = match[0];
 
-      if (matchedText.startsWith("!date")) {
+      // Add this new case for file references
+      if (matchedText.startsWith("$file")) {
+        const fileValue = match[5]; // Fifth capture group
+
+        // Find the referenced file
+        const referencedAttachment = [
+          ...attachments,
+          ...pendingAttachments,
+        ].find(
+          (att) =>
+            att.filename === fileValue ||
+            att.id === fileValue ||
+            att.fileId === fileValue
+        );
+
+        if (referencedAttachment) {
+          const isPdf = referencedAttachment.contentType === "application/pdf";
+          const isImage =
+            referencedAttachment.contentType?.startsWith("image/");
+
+          parts.push(
+            <span
+              key={`file-${match.index}`}
+              className="inline-flex items-center bg-purple-100 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400 font-medium px-2 py-1 rounded mx-1 my-0.5 cursor-pointer hover:bg-purple-200 dark:hover:bg-purple-800/30"
+              style={{ opacity: currentOpacity }}
+              onClick={() => handleViewAttachment(referencedAttachment)}
+            >
+              {isImage ? (
+                <MdImage className="h-4 w-4 mr-1.5" />
+              ) : isPdf ? (
+                <MdPictureAsPdf className="h-4 w-4 mr-1.5" />
+              ) : (
+                <MdAttachFile className="h-4 w-4 mr-1.5" />
+              )}
+              {fileValue}
+              {referencedAttachment.isLocal && (
+                <span className="ml-1 text-xs">(pending)</span>
+              )}
+            </span>
+          );
+        } else {
+          // Handle missing file reference
+          parts.push(
+            <span
+              key={`file-${match.index}`}
+              className="inline-flex items-center bg-gray-100 text-gray-500 dark:bg-gray-800/30 dark:text-gray-400 font-medium px-2 py-1 rounded mx-1 my-0.5"
+              style={{ opacity: currentOpacity }}
+            >
+              <MdAttachFile className="h-4 w-4 mr-1.5" />
+              {fileValue} (not found)
+            </span>
+          );
+        }
+      } else if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
 
         try {
@@ -1625,6 +1690,9 @@ const NotePage = () => {
                                   {suggestionType === "time" && (
                                     <MdOutlineAccessTime className="mr-2 text-green-500" />
                                   )}
+                                  {suggestionType === "file" && (
+                                    <MdAttachFile className="mr-2 text-purple-500" />
+                                  )}
                                   <span>
                                     {suggestion.description || suggestion.id}
                                   </span>
@@ -1651,7 +1719,8 @@ const NotePage = () => {
                   </div>
 
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                    Tip 1: Type @ for locations, ! for dates, and # for times
+                    Tip 1: Type @ for locations, ! for dates, # for times, and $
+                    for files
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-2">
                     Tip 2: Weather works with nearby #time and @location tags
@@ -1667,7 +1736,27 @@ const NotePage = () => {
 
                 {/* Attachments Section */}
                 <div className="mt-4">
-                  <label className="input-label block mb-2">ATTACHMENTS</label>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="input-label">
+                      ATTACHMENTS
+                      {(attachments.length > 0 ||
+                        pendingAttachments.length > 0) &&
+                        ` (${
+                          attachments.filter(
+                            (att) =>
+                              !pendingAttachmentDeletes.includes(att.fileId)
+                          ).length + pendingAttachments.length
+                        })`}
+                    </label>
+                    <button
+                      className="flex items-center gap-1 px-4 py-2 bg-primary text-white text-sm rounded hover:bg-blue-600 disabled:opacity-70"
+                      onClick={saveNote}
+                      disabled={isLoading}
+                    >
+                      <MdSave className="text-lg" />
+                      {isLoading ? "Saving..." : isEditMode ? "Update" : "Save"}
+                    </button>
+                  </div>
                   <button
                     onClick={handleAddAttachmentClick}
                     disabled={isUploading}
@@ -1685,29 +1774,31 @@ const NotePage = () => {
                       </>
                     )}
                   </button>
+                  
                   {/* Hidden file input */}
                   <input
                     type="file"
                     ref={fileInputRef}
                     multiple
-                    accept="image/*,application/pdf" // Accept images and PDFs
+                    accept="image/*,application/pdf"
                     onChange={handleFileChange}
                     style={{ display: "none" }}
                   />
-
+                  
                   {/* Display Attachments */}
                   {attachments.length > 0 || pendingAttachments.length > 0 ? (
                     <div className="flex flex-wrap gap-2 mt-1">
-                      {/* Show existing attachments (those already in the database) */}
-                      {attachments
-                        .filter(
-                          (att) =>
-                            !pendingAttachmentDeletes.includes(att.fileId)
-                        )
-                        .map((att) => (
+                      {/* Show both active and deleted attachments */}
+                      {attachments.map((att) => {
+                        const isMarkedForDeletion = pendingAttachmentDeletes.includes(att.fileId);
+                        return (
                           <div
                             key={att.fileId}
-                            className="flex items-center gap-2 text-xs bg-slate-100 dark:bg-slate-600 px-2 py-1 rounded cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-500"
+                            className={`flex items-center gap-2 text-xs px-2 py-1 rounded cursor-pointer
+                              ${isMarkedForDeletion 
+                                ? "bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-800/40 opacity-60" 
+                                : "bg-slate-100 dark:bg-slate-600 hover:bg-slate-200 dark:hover:bg-slate-500"
+                              }`}
                           >
                             {att.contentType?.startsWith("image/") ? (
                               <MdImage className="text-blue-500 dark:text-blue-400" />
@@ -1718,25 +1809,37 @@ const NotePage = () => {
                             )}
                             <span
                               className="truncate max-w-[150px]"
-                              title={att.filename}
-                              onClick={() => handleViewAttachment(att)}
+                              title={att.filename + (isMarkedForDeletion ? " (marked for deletion)" : "")}
+                              onClick={() => !isMarkedForDeletion && handleViewAttachment(att)}
                             >
                               {att.filename}
+                              {isMarkedForDeletion && (
+                                <span className="text-red-600 dark:text-red-400 ml-1">(deletion pending)</span>
+                              )}
                             </span>
                             {isEditMode && (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  handleDeleteAttachment(att.fileId, false);
+                                  isMarkedForDeletion
+                                    ? setPendingAttachmentDeletes((prev) => prev.filter(id => id !== att.fileId))
+                                    : handleDeleteAttachment(att.fileId, false);
                                 }}
                                 className="ml-1 text-slate-500 dark:text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                                title="Delete Attachment"
+                                title={isMarkedForDeletion ? "Restore Attachment" : "Delete Attachment"}
                               >
-                                <MdClose size={14} />
+                                {isMarkedForDeletion ? (
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd" />
+                                  </svg>
+                                ) : (
+                                  <MdClose size={14} />
+                                )}
                               </button>
                             )}
                           </div>
-                        ))}
+                        );
+                      })}
 
                       {/* Show pending attachments (locally stored, not yet uploaded) */}
                       {pendingAttachments.map((att) => (
@@ -1777,17 +1880,8 @@ const NotePage = () => {
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       No attachments yet.
                     </p>
-                  )}
-                  <div className="flex items-end justify-end">
-                    <button
-                      className="flex items-center gap-1 px-4 p-2 bg-primary text-white text-sm rounded hover:bg-blue-600 disabled:opacity-70"
-                      onClick={saveNote}
-                      disabled={isLoading}
-                    >
-                      <MdSave className="text-lg" />
-                      {isLoading ? "Saving..." : isEditMode ? "Update" : "Save"}
-                    </button>
-                  </div>
+                  )
+                  }
                 </div>
 
                 {error && <p className="text-red-500 text-sm mt-4">{error}</p>}
