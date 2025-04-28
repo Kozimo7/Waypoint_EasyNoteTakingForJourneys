@@ -116,14 +116,29 @@ const NoteCard = ({
   const getCleanContent = (text) => {
     if (!text) return '';
     
-    // Remove location, date, and time tags with a simpler representation
+    // Remove location, date, time, and file tags with a simpler representation
+    // and make them bold with <strong> tags
     let cleaned = text
-      .replace(/@location\{([^}]+)\}/g, '📍 $1') 
-      .replace(/!date\{([^}]+)\}/g, '📅 $1')
-      .replace(/#time\{([^}]+)\}/g, '🕒 $1');
+      .replace(/@location\{([^}]+)\}/g, '<strong>📍 $1</strong>') 
+      .replace(/!date\{([^}]+)\}/g, '<strong>📅 $1</strong>')
+      .replace(/#time\{([^}]+)\}/g, '<strong>🕒 $1</strong>')
+      .replace(/\$file\{([^}]+)\}/g, '<strong>📎 $1</strong>'); 
     
-    // Truncate if needed - increased character limit since we're using more space
-    return cleaned.length > 200 ? cleaned.slice(0, 200) + '...' : cleaned;
+    // Use a longer but safe truncation that won't break HTML tags
+    if (cleaned.length > 370) {
+      const truncated = cleaned.substring(0, 370);
+      // Check if we're in the middle of an HTML tag
+      const lastOpeningTag = truncated.lastIndexOf('<');
+      const lastClosingTag = truncated.lastIndexOf('>');
+      
+      if (lastOpeningTag > lastClosingTag) {
+        // We're inside a tag, so truncate before the tag
+        return truncated.substring(0, lastOpeningTag) + '...';
+      }
+      return truncated + '...';
+    }
+    
+    return cleaned;
   };
 
   return (
@@ -151,10 +166,11 @@ const NoteCard = ({
         />
       </div>
 
-      {/* Card Content - Make this flex-grow to take available space */}
-      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow line-clamp-3 overflow-hidden">
-        {getCleanContent(content)}
-      </p>
+      {/* Card Content - Adjust to prevent horizontal scrolling */}
+      <p 
+        className="text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow overflow-y-auto overflow-x-hidden max-h-[120px] break-words"
+        dangerouslySetInnerHTML={{ __html: getCleanContent(content) }}
+      />
 
       {/* Card Footer */}
       <div className="flex items-center justify-between mt-auto pt-2">

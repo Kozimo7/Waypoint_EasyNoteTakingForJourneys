@@ -5,6 +5,9 @@ import {
   MdLocationOn,
   MdAccessTime,
   MdClose,
+  MdAttachFile,
+  MdImage,
+  MdPictureAsPdf,
 } from "react-icons/md";
 import { isWithinBusinessHours } from "../../../utils/timeUtils";
 
@@ -287,7 +290,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
           )}
 
           {dateInfo.locations && dateInfo.locations.length > 0 && (
-            <div>
+            <div className="mb-4">
               <h3 className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2 flex items-center">
                 <MdLocationOn className="mr-1" /> Locations
               </h3>
@@ -304,6 +307,42 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </ul>
             </div>
           )}
+
+          {dateInfo.files && dateInfo.files.length > 0 && (
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-purple-600 dark:text-purple-400 mb-2 flex items-center">
+                <MdAttachFile className="mr-1" /> Files
+              </h3>
+              <ul className="space-y-1 pl-6">
+                {dateInfo.files.map((file, idx) => {
+                  // Determine file type icon
+                  let FileIcon = MdAttachFile;
+                  if (file.toLowerCase().endsWith('.jpg') || 
+                      file.toLowerCase().endsWith('.jpeg') || 
+                      file.toLowerCase().endsWith('.png') || 
+                      file.toLowerCase().endsWith('.gif')) {
+                    FileIcon = MdImage;
+                  } else if (file.toLowerCase().endsWith('.pdf')) {
+                    FileIcon = MdPictureAsPdf;
+                  }
+                  
+                  return (
+                    <li
+                      key={idx}
+                      className="text-sm text-slate-600 dark:text-slate-400 flex items-center"
+                    >
+                      <span className="h-2 w-2 rounded-full bg-purple-500 mr-2"></span>
+                      <span className="flex items-center gap-1">
+                        <FileIcon className="text-purple-500 dark:text-purple-400" size={14} />
+                        {file}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
           {dateInfo.contexts && dateInfo.contexts.length > 0 && (
             <div className="mt-4 border-t dark:border-slate-700 pt-4">
               <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
@@ -311,7 +350,7 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </h3>
               <div className="max-h-60 overflow-y-auto pr-2">
                 {dateInfo.contexts.map((context, idx) => {
-                  // Process context to colorize location and time mentions
+                  // Process context to colorize location, time, and file mentions
                   let processedContext = context;
                   
                   // Highlight locations in blue
@@ -334,6 +373,16 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
                     }
                   });
                   
+                  // Highlight files in purple
+                  dateInfo.files && dateInfo.files.forEach(file => {
+                    if (processedContext.includes(file)) {
+                      processedContext = processedContext.replace(
+                        file,
+                        `<span class="text-purple-600 dark:text-purple-400 font-medium">${file}</span>`
+                      );
+                    }
+                  });
+                  
                   return (
                     <p
                       key={idx}
@@ -345,8 +394,10 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </div>
             </div>
           )}
+          
           {(!dateInfo.times || dateInfo.times.length === 0) &&
             (!dateInfo.locations || dateInfo.locations.length === 0) &&
+            (!dateInfo.files || dateInfo.files.length === 0) &&
             (!dateInfo.contexts || dateInfo.contexts.length === 0) && (
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 No detailed information found for this date.
@@ -404,6 +455,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
     const dateRegex = /!date\{([^}]+)\}/g;
     const timeRegex = /#time\{([^}]+)\}/g;
     const locationRegex = /@location\{([^}]+)\}/g;
+    const fileRegex = /\$file\{([^}]+)\}/g; // Add file regex
 
     const dateMatches = [...content.matchAll(dateRegex)];
 
@@ -437,10 +489,15 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
       const locationMatches = [...contextText.matchAll(locationRegex)];
       const locations = locationMatches.map((match) => match[1]);
 
+      // Find files in this context
+      const fileMatches = [...contextText.matchAll(fileRegex)];
+      const files = fileMatches.map((match) => match[1]);
+
       // Create a clean context without tags
       let cleanContext = contextText
         .replace(timeRegex, (match, time) => time)
         .replace(locationRegex, (match, location) => location)
+        .replace(fileRegex, (match, file) => file) // Add file replacement
         .trim();
 
       // Split into paragraphs
@@ -493,6 +550,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
             date,
             times,
             locations,
+            files, // Add files to the result
             contexts,
           });
         } else {
@@ -502,6 +560,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
             date: null,
             times,
             locations,
+            files, // Add files to the result
             contexts,
           });
         }
@@ -513,6 +572,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
           date: null,
           times,
           locations,
+          files, // Add files to the result
           contexts,
         });
       }
@@ -540,6 +600,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
         dateString: dayEntries[0].dateString,
         times: dayEntries.flatMap((entry) => entry.times || []),
         locations: dayEntries.flatMap((entry) => entry.locations || []),
+        files: dayEntries.flatMap((entry) => entry.files || []),
         contexts: dayEntries.flatMap((entry) => entry.contexts || []),
       };
 
@@ -743,6 +804,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
             dateString: "",
             times: [],
             locations: [],
+            files: [],
             contexts: [],
           }
         }

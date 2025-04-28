@@ -7,11 +7,14 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
+import { useTheme } from "../../context/ThemeContext"; // Import useTheme hook
 
 // Add custom styles for FullCalendar
 import { useEffect as useEffectOnce } from 'react';
 
 const CalendarPage = () => {
+  const { darkMode } = useTheme(); // Use the theme context
+
   // Add an effect to apply custom styles to calendar buttons
   useEffectOnce(() => {
     // Add CSS to handle the button styles
@@ -49,6 +52,91 @@ const CalendarPage = () => {
       .fc .fc-daygrid-day.fc-day-today {
         background-color: rgba(59, 130, 246, 0.1) !important;
       }
+      
+      /* Dark mode styles */
+      .dark .fc-theme-standard .fc-scrollgrid,
+      .dark .fc-theme-standard td,
+      .dark .fc-theme-standard th {
+        border-color: #4B5563 !important;
+      }
+      
+      .dark .fc-col-header-cell {
+        background-color: #374151 !important;
+        color: #F3F4F6 !important;
+      }
+      
+      .dark .fc-daygrid-day-number,
+      .dark .fc-col-header-cell-cushion {
+        color: #F3F4F6 !important;
+      }
+      
+      .dark .fc-daygrid-day.fc-day-today {
+        background-color: rgba(59, 130, 246, 0.2) !important;
+      }
+      
+      .dark .fc-timegrid-slot,
+      .dark .fc-timegrid-axis {
+        background-color: #1F2937 !important;
+        color: #D1D5DB !important;
+        border-color: #4B5563 !important;
+      }
+      
+      .dark .fc-timegrid-body,
+      .dark .fc-timegrid-slot-minor {
+        background-color: #1F2937 !important;
+      }
+      
+      .dark .fc-timegrid-divider {
+        background-color: #374151 !important;
+        border-color: #4B5563 !important;
+      }
+      
+      .dark .fc-list-day-cushion {
+        background-color: #374151 !important;
+      }
+      
+      .dark .fc-list-event:hover td {
+        background-color: #4B5563 !important;
+      }
+      
+      .dark .fc-timegrid-event-harness-inset .fc-timegrid-event,
+      .dark .fc-timegrid-event.fc-event-mirror {
+        box-shadow: 0 0 0 1px #1F2937;
+      }
+      
+      .dark .fc-highlight {
+        background-color: rgba(59, 130, 246, 0.3) !important;
+      }
+      
+      .dark .fc .fc-day-other .fc-daygrid-day-number {
+        color: #9CA3AF !important;
+      }
+      
+      .dark .fc-day-disabled {
+        background-color: #374151 !important;
+      }
+      
+      /* Fix for header date text in dark mode */
+      .dark .fc .fc-toolbar-title {
+        color: #F3F4F6 !important;
+      }
+      
+      /* Fix for calendar event text in dark mode */
+      .dark .fc-event-title,
+      .dark .fc-event-time {
+        color: #F3F4F6 !important;
+      }
+      
+      /* Improve background contrast for day/week view in dark mode */
+      .dark .fc-day-today .fc-timegrid-col-frame {
+        background-color: rgba(59, 130, 246, 0.15) !important;
+      }
+      
+      /* Fix for week numbers in dark mode */
+      .dark .fc-daygrid-week-number {
+        color: #9CA3AF !important;
+        background-color: rgba(55, 65, 81, 0.5) !important;
+      }
     `;
     document.head.appendChild(style);
     
@@ -56,6 +144,18 @@ const CalendarPage = () => {
       document.head.removeChild(style);
     };
   }, []);
+  
+  // Reapply styles when dark mode changes
+  useEffect(() => {
+    const calendarEl = document.querySelector('.fc');
+    if (calendarEl) {
+      if (darkMode) {
+        calendarEl.classList.add('fc-dark');
+      } else {
+        calendarEl.classList.remove('fc-dark');
+      }
+    }
+  }, [darkMode]);
 
   const navigate = useNavigate();
   const [userInfo, setUserInfo] = useState(null);
@@ -167,7 +267,7 @@ const CalendarPage = () => {
       // Create a copy of the date object to avoid modifying the original
       const date = new Date(dateObj);
       
-      // Match format like "9:00 AM", "3:30 PM"
+      // Match format like "9:00 AM", "3:30 PM", "9:00 am", "3:30 pm"
       const match = timeString.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|AM|PM)/i);
       if (match) {
         let [_, hours, minutes, period] = match;
@@ -191,6 +291,24 @@ const CalendarPage = () => {
       console.error("Error parsing time:", e);
       return dateObj; // Return the original date if there's an error
     }
+  };
+
+  // Add a function to format time in 12-hour format with uppercase AM/PM
+  const formatTimeDisplay = (date) => {
+    if (!date) return '';
+    
+    let hours = date.getHours();
+    const minutes = date.getMinutes();
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    
+    // Convert to 12-hour format
+    hours = hours % 12;
+    hours = hours ? hours : 12; // the hour '0' should be '12'
+    
+    // Add leading zeros for minutes
+    const minutesStr = minutes < 10 ? '0' + minutes : minutes;
+    
+    return `${hours}:${minutesStr} ${ampm}`;
   };
 
   // Extract dates from the note content
@@ -274,7 +392,7 @@ const CalendarPage = () => {
           }
         });
       } else if (extractedDates.length === 1) {
-        // If only one date and no times, create a point event
+        // Single date handling
         if (extractedTimes.length === 0) {
           events.push({
             title: note.title,
@@ -289,7 +407,10 @@ const CalendarPage = () => {
             }
           });
         } else {
-          // For each time entry, create a timed event
+          // Process times for a single date, adding proper durations
+          const timedEventsForDate = [];
+          
+          // First, find all times for this date and match with nearby locations
           extractedTimes.forEach(time => {
             // Find the closest location to this time
             let closestLocation = null;
@@ -306,13 +427,55 @@ const CalendarPage = () => {
             // Create datetime by combining the date and time
             const eventDate = parseTime(time.value, new Date(extractedDates[0].date));
             
+            // Add to our array of timed events
+            timedEventsForDate.push({
+              time: time.value,
+              date: eventDate,
+              location: closestLocation ? closestLocation.value : null,
+              position: time.position,
+              rawTime: time
+            });
+          });
+          
+          // Sort events chronologically for this date
+          timedEventsForDate.sort((a, b) => a.date - b.date);
+          
+          // Now process each event and set appropriate end times
+          timedEventsForDate.forEach((event, index) => {
+            let endTime;
+            
+            if (index < timedEventsForDate.length - 1) {
+              // For all except the last event, end time is the start of the next event
+              endTime = new Date(timedEventsForDate[index + 1].date);
+            } else {
+              // For the last event, extend for 2.5 hours or until 11:55 PM, whichever comes first
+              endTime = new Date(event.date);
+              
+              // Add 2.5 hours
+              endTime.setHours(endTime.getHours() + 2);
+              endTime.setMinutes(endTime.getMinutes() + 30);
+              
+              // Check if we've exceeded 11:55 PM
+              const latestTime = new Date(event.date);
+              latestTime.setHours(23, 55, 0, 0);
+              
+              if (endTime > latestTime) {
+                endTime = latestTime;
+              }
+            }
+            
             // Create event with location in title if available
-            const locationText = closestLocation ? ` @ ${closestLocation.value}` : '';
+            const locationText = event.location ? ` @ ${event.location}` : '';
             const eventTitle = `${note.title}${locationText}`;
+            
+            // Format start and end times for display
+            const formattedStartTime = formatTimeDisplay(event.date);
+            const formattedEndTime = formatTimeDisplay(endTime);
             
             events.push({
               title: eventTitle,
-              start: eventDate,
+              start: event.date,
+              end: endTime,
               allDay: false,
               backgroundColor: getColorForNote(note),
               borderColor: getColorForNote(note),
@@ -320,7 +483,10 @@ const CalendarPage = () => {
               extendedProps: {
                 noteId: note._id,
                 description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
-                location: closestLocation ? closestLocation.value : null
+                location: event.location,
+                timeLabel: event.time, // Original time string from content
+                formattedStartTime: formattedStartTime,
+                formattedEndTime: formattedEndTime
               }
             });
           });
@@ -340,7 +506,7 @@ const CalendarPage = () => {
           });
         }
       } else {
-        // Multi-day trip: Handle dates, times, and locations
+        // Multi-day trip handling
         
         // First, sort dates chronologically
         extractedDates.sort((a, b) => a.date - b.date);
@@ -379,43 +545,93 @@ const CalendarPage = () => {
           }
         });
         
-        // For each time entry, create a timed event on the appropriate date
-        extractedTimes.forEach(time => {
-          // Find the closest date to this time
-          const closestDate = findClosestDate(time.position, extractedDates);
-          if (!closestDate) return; // Skip if we can't determine which date this belongs to
+        // For each date, collect and process its time entries
+        extractedDates.forEach(dateObj => {
+          // Find times associated with this date (closest to this date marker)
+          const timedEventsForDate = [];
           
-          // Find the closest location to this time
-          let closestLocation = null;
-          let minDistance = Infinity;
-          
-          extractedLocations.forEach(location => {
-            const distance = Math.abs(time.position - location.position);
-            if (distance < minDistance && distance < 500) { // Within reasonable distance
-              minDistance = distance;
-              closestLocation = location;
-            }
+          extractedTimes.forEach(time => {
+            // Find if this time is closest to the current date
+            const closestDate = findClosestDate(time.position, extractedDates);
+            if (!closestDate || closestDate.value !== dateObj.value) return;
+            
+            // Find the closest location to this time
+            let closestLocation = null;
+            let minDistance = Infinity;
+            
+            extractedLocations.forEach(location => {
+              const distance = Math.abs(time.position - location.position);
+              if (distance < minDistance && distance < 500) {
+                minDistance = distance;
+                closestLocation = location;
+              }
+            });
+            
+            // Create datetime by combining the date and time
+            const eventDate = parseTime(time.value, new Date(dateObj.date));
+            
+            // Add to our array of timed events for this date
+            timedEventsForDate.push({
+              time: time.value,
+              date: eventDate,
+              location: closestLocation ? closestLocation.value : null,
+              position: time.position,
+              rawTime: time
+            });
           });
           
-          // Create datetime by combining the date and time
-          const eventDate = parseTime(time.value, new Date(closestDate.date));
+          // Sort events chronologically for this date
+          timedEventsForDate.sort((a, b) => a.date - b.date);
           
-          // Create event with location in title if available
-          const locationText = closestLocation ? ` @ ${closestLocation.value}` : '';
-          const eventTitle = `${note.title}${locationText}`;
-          
-          events.push({
-            title: eventTitle,
-            start: eventDate,
-            allDay: false,
-            backgroundColor: getColorForNote(note),
-            borderColor: getColorForNote(note),
-            textColor: '#ffffff',
-            extendedProps: {
-              noteId: note._id,
-              description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
-              location: closestLocation ? closestLocation.value : null
+          // Now process each event and set appropriate end times
+          timedEventsForDate.forEach((event, index) => {
+            let endTime;
+            
+            if (index < timedEventsForDate.length - 1) {
+              // For all except the last event, end time is the start of the next event
+              endTime = new Date(timedEventsForDate[index + 1].date);
+            } else {
+              // For the last event, extend for 2.5 hours or until 11:55 PM, whichever comes first
+              endTime = new Date(event.date);
+              
+              // Add 2.5 hours
+              endTime.setHours(endTime.getHours() + 2);
+              endTime.setMinutes(endTime.getMinutes() + 30);
+              
+              // Check if we've exceeded 11:55 PM
+              const latestTime = new Date(event.date);
+              latestTime.setHours(23, 55, 0, 0);
+              
+              if (endTime > latestTime) {
+                endTime = latestTime;
+              }
             }
+            
+            // Create event with location in title if available
+            const locationText = event.location ? ` @ ${event.location}` : '';
+            const eventTitle = `${note.title}${locationText}`;
+            
+            // Format start and end times for display
+            const formattedStartTime = formatTimeDisplay(event.date);
+            const formattedEndTime = formatTimeDisplay(endTime);
+            
+            events.push({
+              title: eventTitle,
+              start: event.date,
+              end: endTime,
+              allDay: false,
+              backgroundColor: getColorForNote(note),
+              borderColor: getColorForNote(note),
+              textColor: '#ffffff',
+              extendedProps: {
+                noteId: note._id,
+                description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
+                location: event.location,
+                timeLabel: event.time, // Original time string from content
+                formattedStartTime: formattedStartTime,
+                formattedEndTime: formattedEndTime
+              }
+            });
           });
         });
       }
@@ -478,7 +694,13 @@ const CalendarPage = () => {
                 }}
                 events={calendarEvents}
                 eventClick={handleEventClick}
-                firstDay={1} // Start week on Monday (0 = Sunday, 1 = Monday)
+                firstDay={1} // Start week on Monday 
+                allDayText="AllDay" 
+                nowIndicator={true} 
+                weekNumbers={true} 
+                navLinks={true}
+                weekNumberCalculation="ISO" 
+                weekNumberFormat={{ week: 'narrow' }} 
                 eventContent={(eventInfo) => {
                   // For intermediate dates (middle days of a trip), make element invisible
                   if (eventInfo.event.extendedProps.isIntermediateDate) {
@@ -493,36 +715,22 @@ const CalendarPage = () => {
                   const isMonthView = view === 'dayGridMonth';
                   const location = eventInfo.event.extendedProps.location;
                   const title = eventInfo.event.title;
+                  const formattedStartTime = eventInfo.event.extendedProps.formattedStartTime;
+                  const formattedEndTime = eventInfo.event.extendedProps.formattedEndTime;
                   
-                  // Week/Day view: Show only location for timed events
+                  // Week/Day view: Show time and location for timed events
                   if (isTimedEvent && isWeekOrDayView) {
-                    if (location) {
-                      return {
-                        html: `
-                          <div class="fc-content p-1 overflow-hidden">
-                            <div class="font-medium">${location}</div>
-                          </div>
-                        `
-                      };
-                    } else {
-                      return {
-                        html: `
-                          <div class="fc-content p-1 overflow-hidden">
-                            <div class="text-xs text-slate-500">(no location)</div>
-                          </div>
-                        `
-                      };
-                    }
+                    return {
+                      html: `
+                        <div class="fc-content p-1 overflow-hidden">
+                          <div class="text-s font-medium text-slate-100">${formattedStartTime} ---> ${formattedEndTime}</div>
+                          <div class="font-bold">${location || 'No location'}</div>
+                        </div>
+                      `
+                    };
                   } 
                   // Month view handling
                   else if (isMonthView) {
-                    // Always hide background events in month view
-                    if (eventInfo.event.display === 'background') {
-                      return {
-                        html: '<div style="display:none;"></div>'
-                      };
-                    }
-                    
                     // Hide timed events in month view (only show the main span event)
                     if (isTimedEvent) {
                       return {
@@ -559,13 +767,18 @@ const CalendarPage = () => {
                   }
                   // Add pointer cursor on hover
                   info.el.style.cursor = 'pointer';
+                  
+                  // Apply dark mode styles to event elements
+                  if (darkMode) {
+                    info.el.classList.add('dark-mode-event');
+                  }
                 }}
                 height="100%"
                 expandRows={true}
                 stickyHeaderDates={true}
                 themeSystem="standard"
-                // Add custom class names to style the buttons
-                className="custom-calendar"
+                // Add dark mode class to the calendar
+                className={`custom-calendar ${darkMode ? 'dark-calendar' : ''}`}
                 // Style the active button (current view)
                 viewClassNames="active-view"
                 // Add button styles

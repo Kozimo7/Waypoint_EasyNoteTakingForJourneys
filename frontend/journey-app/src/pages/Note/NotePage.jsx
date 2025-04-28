@@ -1639,7 +1639,7 @@ const NotePage = () => {
                       <div
                         key={previewKey}
                         className="w-full h-full text-sm text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-700 p-4 rounded overflow-y-auto"
-                        style={{ minHeight: "250px", maxHeight: "650px" }}
+                        style={{ height: "575px", maxHeight: "650px" }}
                       >
                         {renderHighlightedContent()}
                       </div>
