@@ -8,8 +8,11 @@ import {
   MdAttachFile,
   MdImage,
   MdPictureAsPdf,
+  MdOutlineEventNote, // Added for event icon
+  MdOutlineAdd, // Added for add button
 } from "react-icons/md";
 import { isWithinBusinessHours } from "../../../utils/timeUtils";
+import { parseICSFile, formatEventDate, formatEventTime, parseEventDescription } from "../../../utils/calendarInvite";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
@@ -418,7 +421,10 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
   );
 };
 
-const CalendarView = ({ content, fullWeatherResults = []}) => {
+const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
+  // Add a dependency on noteId for the localStorage key
+  const eventsStorageKey = `importedCalendarEvents_${noteId || 'global'}`;
+  
   // You can log it to verify it's working
   useEffect(() => {
     if (fullWeatherResults.length > 0) {
@@ -430,23 +436,117 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
   const [dateEntries, setDateEntries] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedDateInfo, setSelectedDateInfo] = useState(null);
+  const [importedEvents, setImportedEvents] = useState([]);
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const fileInputRef = useRef(null);
 
-  // Extract date entries from content with context
+  // Load events from localStorage with the note-specific key
+  useEffect(() => {
+    const savedEvents = localStorage.getItem(eventsStorageKey);
+    if (savedEvents) {
+      try {
+        // Parse the saved events
+        const parsedEvents = JSON.parse(savedEvents);
+        
+        // Convert date strings back to Date objects
+        const eventsWithDates = parsedEvents.map(event => ({
+          ...event,
+          // Convert string dates back to Date objects
+          start: event.start ? new Date(event.start) : null,
+          end: event.end ? new Date(event.end) : null
+        }));
+        
+        setImportedEvents(eventsWithDates);
+        console.log("Loaded events with fixed dates:", eventsWithDates);
+      } catch (error) {
+        console.error("Error loading saved events:", error);
+      }
+    }
+  }, [eventsStorageKey]);
+
+  // Save events to localStorage with the note-specific key
+  useEffect(() => {
+    if (importedEvents.length > 0) {
+      localStorage.setItem(eventsStorageKey, JSON.stringify(importedEvents));
+    } else {
+      // Clean up empty lists
+      localStorage.removeItem(eventsStorageKey);
+    }
+  }, [importedEvents, eventsStorageKey]);
+
   useEffect(() => {
     if (!content) return;
 
     console.log("Parsing content:", content);
 
-    // Split content into sections by date
     const extractedDateInfo = parseContentByDate(content);
     console.log("Extracted date info:", extractedDateInfo);
 
     setDateEntries(extractedDateInfo);
   }, [content]);
 
-  // Parse content to extract dates and associated contexts
+  // Handle file upload and parsing
+  const handleFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith(".ics")) {
+      alert("Please upload a valid .ics calendar file");
+      return;
+    }
+
+    try {
+      const content = await file.text();
+
+      const eventData = parseICSFile(content);
+
+      if (!eventData || !eventData.start || !eventData.end) {
+        alert("Could not parse calendar event from the file");
+        return;
+      }
+
+      const newEvent = {
+        ...eventData,
+        // Ensure these are Date objects
+        start: eventData.start instanceof Date ? eventData.start : new Date(eventData.start),
+        end: eventData.end instanceof Date ? eventData.end : new Date(eventData.end),
+        id: `imported-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        importedAt: new Date().toISOString(),
+        sourceFileName: file.name,
+      };
+
+      setImportedEvents((prev) => [...prev, newEvent]);
+
+      setSelectedEvent(newEvent);
+      setShowImportModal(true);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    } catch (error) {
+      console.error("Error reading calendar file:", error);
+      alert("Error reading calendar file. Please try again.");
+    }
+  };
+
+  // Enhanced delete event handler
+  const handleDeleteEvent = (eventId) => {
+    console.log("Deleting event:", eventId);
+    setImportedEvents((prev) => prev.filter((event) => event.id !== eventId));
+    setShowImportModal(false);
+  };
+
+  // Handle modal closing with potential event deletion
+  const handleModalClose = (eventIdToDelete) => {
+    if (eventIdToDelete) {
+      handleDeleteEvent(eventIdToDelete);
+    } else {
+      setShowImportModal(false);
+    }
+  };
+
   const parseContentByDate = (content) => {
-    // Check if content is valid
     if (!content || typeof content !== "string") {
       console.error("Invalid content provided to CalendarView:", content);
       return [];
@@ -455,7 +555,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
     const dateRegex = /!date\{([^}]+)\}/g;
     const timeRegex = /#time\{([^}]+)\}/g;
     const locationRegex = /@location\{([^}]+)\}/g;
-    const fileRegex = /\$file\{([^}]+)\}/g; // Add file regex
+    const fileRegex = /\$file\{([^}]+)\}/g;
 
     const dateMatches = [...content.matchAll(dateRegex)];
 
@@ -468,57 +568,45 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
 
     const result = [];
 
-    // Process each date and find associated content until next date
     for (let i = 0; i < dateMatches.length; i++) {
       const dateMatch = dateMatches[i];
       const dateString = dateMatch[1];
       const startPos = dateMatch.index + dateMatch[0].length;
 
-      // Find end position (next date or end of content)
       const endPos =
         i < dateMatches.length - 1 ? dateMatches[i + 1].index : content.length;
 
-      // Extract context between dates
       const contextText = content.substring(startPos, endPos).trim();
 
-      // Find times in this context
       const timeMatches = [...contextText.matchAll(timeRegex)];
       const times = timeMatches.map((match) => match[1]);
 
-      // Find locations in this context
       const locationMatches = [...contextText.matchAll(locationRegex)];
       const locations = locationMatches.map((match) => match[1]);
 
-      // Find files in this context
       const fileMatches = [...contextText.matchAll(fileRegex)];
       const files = fileMatches.map((match) => match[1]);
 
-      // Create a clean context without tags
       let cleanContext = contextText
         .replace(timeRegex, (match, time) => time)
         .replace(locationRegex, (match, location) => location)
-        .replace(fileRegex, (match, file) => file) // Add file replacement
+        .replace(fileRegex, (match, file) => file)
         .trim();
 
-      // Split into paragraphs
       const contexts = cleanContext
         .split("\n")
         .map((line) => line.trim())
         .filter((line) => line.length > 0);
 
       try {
-        // IMPROVED DATE PARSING that always assumes DD/MM/YYYY format
         let date = null;
 
-        // Check if it's in DD/MM/YYYY format
         if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateString)) {
           const parts = dateString.split("/");
-          // Always interpret as DD/MM/YYYY
           const day = parseInt(parts[0], 10);
           const month = parseInt(parts[1], 10) - 1;
           const year = parseInt(parts[2], 10);
 
-          // Validate date parts
           if (
             day >= 1 &&
             day <= 31 &&
@@ -531,9 +619,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
               `Parsed DD/MM/YYYY date: ${dateString} -> ${date.toDateString()}`
             );
           }
-        }
-        // Try standard Date constructor for other formats
-        else {
+        } else {
           const standardDate = new Date(dateString);
           if (!isNaN(standardDate.getTime())) {
             date = standardDate;
@@ -543,14 +629,13 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
           }
         }
 
-        // Only add if we have a valid date
         if (date && !isNaN(date.getTime())) {
           result.push({
             dateString,
             date,
             times,
             locations,
-            files, // Add files to the result
+            files,
             contexts,
           });
         } else {
@@ -560,19 +645,18 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
             date: null,
             times,
             locations,
-            files, // Add files to the result
+            files,
             contexts,
           });
         }
       } catch (err) {
         console.error(`Error parsing date ${dateString}:`, err);
-        // If date parsing fails, still include it with the raw string
         result.push({
           dateString,
           date: null,
           times,
           locations,
-          files, // Add files to the result
+          files,
           contexts,
         });
       }
@@ -595,7 +679,6 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
 
   const handleDayClick = (dayEntries) => {
     if (dayEntries && dayEntries.length > 0) {
-      // Combine all entries for this day
       const combinedInfo = {
         dateString: dayEntries[0].dateString,
         times: dayEntries.flatMap((entry) => entry.times || []),
@@ -608,6 +691,37 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
       setModalOpen(true);
     }
   };
+
+  const handleAddEventClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const getEventsForDay = (day, month, year) => {
+  return importedEvents.filter(event => {
+    if (!event.start) return false;
+    
+    // Create date objects in the local timezone, ignoring time component
+    const startDate = new Date(event.start);
+    const endDate = new Date(event.end);
+    const currentDate = new Date(year, month, day);
+    
+    // Normalize all dates to start of day in local timezone to avoid time shifts
+    const normalizeDate = (date) => {
+      return new Date(
+        date.getFullYear(),
+        date.getMonth(),
+        date.getDate()
+      ).setHours(0, 0, 0, 0);
+    };
+    
+    const normalizedStart = normalizeDate(startDate);
+    const normalizedEnd = normalizeDate(endDate);
+    const normalizedCurrent = normalizeDate(currentDate);
+    
+    // Check if the normalized current date falls within the normalized event range
+    return normalizedCurrent >= normalizedStart && normalizedCurrent <= normalizedEnd;
+  });
+};
 
   const renderCalendarHeader = () => {
     return (
@@ -658,21 +772,13 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
     const month = currentMonth.getMonth();
     const year = currentMonth.getFullYear();
 
-    // Get the first day of the month (0 = Sunday, 1 = Monday, etc.)
     const firstDayOfMonth = new Date(year, month, 1).getDay();
-
-    // Convert to Monday-based index (0 = Monday, 6 = Sunday)
     const mondayBasedFirstDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
-
-    // Get the number of days in the month
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    // Get today's date for highlighting
     const today = new Date();
 
     const days = [];
 
-    // Add empty cells for days before the first day of the month
     for (let i = 0; i < mondayBasedFirstDay; i++) {
       days.push(
         <div
@@ -682,14 +788,12 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
       );
     }
 
-    // Add cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const isToday =
         today.getDate() === day &&
         today.getMonth() === month &&
         today.getFullYear() === year;
 
-      // Find all entries for this day
       const dayEntries = dateEntries.filter((entry) => {
         if (!entry.date) return false;
         return (
@@ -698,8 +802,11 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
           entry.date.getFullYear() === year
         );
       });
-
+      
+      const dayEvents = getEventsForDay(day, month, year);
+      
       const hasEntries = dayEntries.length > 0;
+      const hasEvents = dayEvents.length > 0;
       const hasLocations = dayEntries.some(
         (entry) => (entry.locations || []).length > 0
       );
@@ -710,13 +817,16 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
       days.push(
         <div
           key={day}
-          onClick={() => hasEntries && handleDayClick(dayEntries)}
+          onClick={() => {
+            if (hasEntries) handleDayClick(dayEntries);
+            else if (hasEvents) handleEventClick(dayEvents[0]);
+          }}
           className={`h-24 border dark:border-slate-700 p-1 ${
             isToday
               ? "bg-blue-50 dark:bg-blue-900/20"
               : "bg-white dark:bg-slate-700"
           } ${
-            hasEntries
+            hasEntries || hasEvents
               ? "cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-600"
               : ""
           }`}
@@ -732,7 +842,7 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
               {day}
             </span>
 
-            {hasEntries && (
+            {(hasEntries || hasEvents) && (
               <div className="flex space-x-1 mt-1 mr-1">
                 {hasLocations && (
                   <div className="w-2 h-2 rounded-full bg-blue-500" />
@@ -740,15 +850,31 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
                 {hasTimes && (
                   <div className="w-2 h-2 rounded-full bg-red-500" />
                 )}
+                {hasEvents && (
+                  <div className="w-2 h-2 rounded-full bg-green-500" />
+                )}
               </div>
             )}
           </div>
 
-          {/* Show preview of entries */}
           <div className="mt-1 overflow-hidden max-h-[calc(100%-24px)]">
-            {dayEntries.slice(0, 2).map((entry, idx) => (
+            {dayEvents.slice(0, 1).map((event) => (
               <div
-                key={idx}
+                key={event.id}
+                className="text-xs px-1 py-0.5 mb-1 truncate bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400 rounded flex items-center"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEventClick(event);
+                }}
+              >
+                <MdOutlineEventNote className="mr-1 flex-shrink-0" size={12} />
+                <span className="truncate">{event.summary}</span>
+              </div>
+            ))}
+            
+            {dayEntries.slice(0, dayEvents.length > 0 ? 1 : 2).map((entry, idx) => (
+              <div
+                key={`entry-${idx}`}
                 className="text-xs px-1 py-0.5 mb-1 truncate bg-orange-100 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 rounded"
               >
                 {entry.times && entry.times[0]
@@ -762,9 +888,12 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
                   : entry.dateString}
               </div>
             ))}
-            {dayEntries.length > 2 && (
+            
+            {(dayEntries.length + dayEvents.length) > 
+             ((dayEvents.length > 0) ? 2 : 2) && (
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                +{dayEntries.length - 2} more
+                +{(dayEntries.length + dayEvents.length) - 
+                  ((dayEvents.length > 0) ? 2 : 2)} more
               </div>
             )}
           </div>
@@ -775,17 +904,286 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
     return days;
   };
 
-  if (!content || typeof content !== "string") {
+  const handleEventClick = (event) => {
+    setSelectedEvent(event);
+    setShowImportModal(true);
+  };
+
+  const EventDetailsModal = ({ isOpen, onClose, event }) => {
+    const modalRef = useRef(null);
+    
+    // Initialize state with empty object to avoid null reference errors
+    const [parsedDetails, setParsedDetails] = useState({});
+    
+    // Parse event details when event changes
+    useEffect(() => {
+      if (event && event.description) {
+        const details = parseEventDescription(event.description);
+        setParsedDetails(details);
+      }
+    }, [event]);
+
+    const handleOutsideClick = (e) => {
+      if (modalRef.current && !modalRef.current.contains(e.target)) {
+        onClose();
+      }
+    };
+
+    useEffect(() => {
+      console.log("Modal open state changed:", isOpen);
+      if (event) console.log("Selected event:", event);
+      
+      if (isOpen) {
+        document.addEventListener("mousedown", handleOutsideClick);
+      }
+      return () => {
+        document.removeEventListener("mousedown", handleOutsideClick);
+      };
+    }, [isOpen, event]);
+
+    // Return null after the hook declarations
+    if (!isOpen || !event) return null;
+
+    // Format dates safely
+    const formatSafeDate = (dateObj) => {
+      if (!dateObj || typeof dateObj.getDate !== 'function') {
+        return 'N/A';
+      }
+      return formatEventDate(dateObj);
+    };
+
+    // Format times safely
+    const formatSafeTime = (dateObj) => {
+      if (!dateObj || typeof dateObj.getHours !== 'function') {
+        return 'N/A';
+      }
+      return formatEventTime(dateObj);
+    };
+
     return (
-      <div className="flex items-center justify-center h-full text-slate-400 dark:text-slate-500">
-        <p>No content available to display on calendar</p>
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div
+          ref={modalRef}
+          className="bg-white dark:bg-slate-800 rounded-lg shadow-lg w-full max-w-md"
+        >
+          {/* Modal header */}
+          <div className="flex items-center justify-between border-b dark:border-slate-700 p-4">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white truncate">
+              {event.summary}
+            </h2>
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-slate-500 dark:hover:text-slate-300"
+            >
+              <MdClose size={24} />
+            </button>
+          </div>
+
+          <div className="p-4 max-h-[70vh] overflow-y-auto">
+            {/* Date & Time section */}
+            <div className="mb-4">
+              <h3 className="text-sm font-semibold text-orange-600 dark:text-orange-400 mb-2 flex items-center">
+                <MdAccessTime className="mr-1" /> Date & Time
+              </h3>
+              <div className="bg-orange-50 dark:bg-orange-900/10 rounded-lg p-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Check-in</p>
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {parsedDetails.checkIn ? 
+                        `${parsedDetails.checkIn.date} at ${parsedDetails.checkIn.time}` :
+                        `${formatSafeDate(event.start)} at ${formatSafeTime(event.start)}`
+                      }
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Check-out</p>
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {parsedDetails.checkOut ? 
+                        `${parsedDetails.checkOut.date} by ${parsedDetails.checkOut.time}` :
+                        `${formatSafeDate(event.end)} at ${formatSafeTime(event.end)}`
+                      }
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Location section */}
+            {event.location && (
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2 flex items-center">
+                  <MdLocationOn className="mr-1" /> Location
+                </h3>
+                <div className="bg-blue-50 dark:bg-blue-900/10 rounded-lg p-3">
+                  <p className="text-sm text-slate-700 dark:text-slate-300">{event.location}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Important Details section */}
+            {(parsedDetails.apartmentNumber ||
+              parsedDetails.accessCode ||
+              (parsedDetails.wifi && parsedDetails.wifi.network) ||
+              parsedDetails.parkingSpace) && (
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2">
+                  Important Details
+                </h3>
+                <div className="bg-green-50 dark:bg-green-900/10 rounded-lg p-3">
+                  <ul className="space-y-2 text-sm">
+                    {parsedDetails.apartmentNumber && (
+                      <li className="flex items-start">
+                        <span className="h-2 w-2 rounded-full bg-green-500 mr-2 mt-1.5"></span>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Apartment Number:
+                          </span>
+                          <span className="ml-1 text-slate-700 dark:text-slate-300 font-medium">
+                            {parsedDetails.apartmentNumber}
+                          </span>
+                        </div>
+                      </li>
+                    )}
+                    
+                    {parsedDetails.accessCode && (
+                      <li className="flex items-start">
+                        <span className="h-2 w-2 rounded-full bg-green-500 mr-2 mt-1.5"></span>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Access Code:
+                          </span>
+                          <span className="ml-1 text-slate-700 dark:text-slate-300 font-medium">
+                            {parsedDetails.accessCode}
+                          </span>
+                        </div>
+                      </li>
+                    )}
+                    
+                    {parsedDetails.wifi && parsedDetails.wifi.network && (
+                      <li className="flex items-start">
+                        <span className="h-2 w-2 rounded-full bg-green-500 mr-2 mt-1.5"></span>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            WiFi:
+                          </span>
+                          <span className="ml-1 text-slate-700 dark:text-slate-300 font-medium">
+                            {parsedDetails.wifi.network}
+                            {parsedDetails.wifi.password && ` (Password: ${parsedDetails.wifi.password})`}
+                          </span>
+                        </div>
+                      </li>
+                    )}
+                    
+                    {parsedDetails.parkingSpace && (
+                      <li className="flex items-start">
+                        <span className="h-2 w-2 rounded-full bg-green-500 mr-2 mt-1.5"></span>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Parking Space:
+                          </span>
+                          <span className="ml-1 text-slate-700 dark:text-slate-300 font-medium">
+                            {parsedDetails.parkingSpace}
+                          </span>
+                        </div>
+                      </li>
+                    )}
+                    
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Contact Information section */}
+            {parsedDetails.contactPerson && (
+              <div className="mb-4">
+                <h3 className="text-sm font-semibold text-purple-600 dark:text-purple-400 mb-2">
+                  Contact
+                </h3>
+                <div className="bg-purple-50 dark:bg-purple-900/10 rounded-lg p-3">
+                  <p className="text-sm text-slate-700 dark:text-slate-300">
+                    {parsedDetails.contactPerson.name}:{" "}
+                    <span className="font-medium">{parsedDetails.contactPerson.phone}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Additional Properties section */}
+            {event.additionalProperties &&
+              Object.keys(event.additionalProperties).length > 0 && (
+                <div className="mb-4">
+                  <h3 className="text-sm font-semibold text-slate-600 dark:text-slate-400 mb-2">
+                    Additional Information
+                  </h3>
+                  <div className="bg-slate-50 dark:bg-slate-700/30 rounded-lg p-3">
+                    <ul className="space-y-2 text-sm">
+                      {Object.entries(event.additionalProperties).map(([key, value]) => (
+                        <li key={key} className="flex items-start">
+                          <span className="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500 mr-2 mt-1.5"></span>
+                          <div>
+                            <span className="text-slate-500 dark:text-slate-400 capitalize">
+                              {key.replace(/PROPERTY-/i, "").replace(/-/g, " ")}:
+                            </span>
+                            <span className="ml-1 text-slate-700 dark:text-slate-300 font-medium">
+                              {value}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+            {/* Description section */}
+            {event.description && event.description.length > 0 && (
+              <div className="mt-4 pt-4 border-t dark:border-slate-700">
+                <button
+                  className="text-blue-600 dark:text-blue-400 text-sm hover:underline"
+                  onClick={() => {
+                    document
+                      .getElementById(`description-${event.id}`)
+                      .classList.toggle("hidden");
+                  }}
+                >
+                  Show Full Description
+                </button>
+                <div
+                  id={`description-${event.id}`}
+                  className="hidden mt-3 bg-slate-50 dark:bg-slate-700/20 p-3 rounded-lg"
+                >
+                  <pre className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                    {event.description}
+                  </pre>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Button row */}
+          <div className="border-t dark:border-slate-700 p-4 flex justify-between">
+            <button
+              onClick={() => onClose(event.id)}
+              className="bg-red-500 text-white px-3 py-1.5 text-sm rounded hover:bg-red-600"
+            >
+              Delete Event
+            </button>
+            <button
+              onClick={() => onClose()}
+              className="bg-primary text-white px-4 py-1.5 text-sm rounded hover:bg-blue-600"
+            >
+              Close
+            </button>
+          </div>
+        </div>
       </div>
     );
-  }
+  };
 
   return (
     <>
-      <div className="bg-white dark:bg-slate-800 rounded-lg h-full flex flex-col">
+      <div className="bg-white dark:bg-slate-800 rounded-lg h-full flex flex-col relative">
         {renderCalendarHeader()}
 
         <div className="px-2 pb-2 flex-1 overflow-y-auto">
@@ -793,9 +1191,25 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
 
           <div className="grid grid-cols-7 gap-1">{renderCalendarDays()}</div>
         </div>
+        
+        {/* Add Event floating action button */}
+        <button
+          onClick={handleAddEventClick}
+          className="absolute bottom-4 right-4 p-3 rounded-full bg-primary text-white hover:bg-blue-600 shadow-lg flex items-center justify-center"
+          title="Import Calendar Event"
+        >
+          <MdOutlineAdd size={24} />
+        </button>
       </div>
 
-      {/* Date details modal */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept=".ics"
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+      />
+
       <CalendarModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -810,8 +1224,21 @@ const CalendarView = ({ content, fullWeatherResults = []}) => {
         }
         fullWeatherResults={fullWeatherResults}
       />
+      
+      <EventDetailsModal
+        isOpen={showImportModal}
+        onClose={handleModalClose}
+        event={selectedEvent}
+      />
     </>
   );
+};
+
+// Add a default prop for noteId
+CalendarView.defaultProps = {
+  content: "",
+  fullWeatherResults: [],
+  noteId: "global" // Default to global if no note ID is provided
 };
 
 export default CalendarView;

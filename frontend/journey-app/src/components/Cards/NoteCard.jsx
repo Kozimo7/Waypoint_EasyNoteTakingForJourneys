@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import moment from "moment";
-import { MdOutlinePushPin, MdDelete, MdTag, MdColorLens, MdAttachFile } from "react-icons/md";
+import { MdOutlinePushPin, MdDelete, MdTag, MdColorLens, MdAttachFile, MdOutlineEvent } from "react-icons/md";
 
 // Color palette options
 const colors = [
@@ -68,7 +68,9 @@ const NoteCard = ({
   onTagClick,
   onColorChange,
   colorIndex = 0,
-  attachments = [], // Add this prop
+  attachments = [],
+  events = [], // New prop for calendar events
+  noteId = 'global', // Add the noteId prop with a default value
 }) => {
   const [showColorPalette, setShowColorPalette] = useState(false);
   const colorPaletteRef = useRef(null);
@@ -112,27 +114,48 @@ const NoteCard = ({
     };
   }, [showColorPalette]);
 
+  // Load events from localStorage if they aren't passed as props
+  useEffect(() => {
+    if (!events || events.length === 0) {
+      try {
+        // Try to load events from localStorage using the note-specific key
+        const savedEvents = localStorage.getItem(`importedCalendarEvents_${noteId || 'global'}`);
+        if (savedEvents) {
+          const parsedEvents = JSON.parse(savedEvents);
+          if (parsedEvents && parsedEvents.length > 0) {
+            // If we found events, you could update some local state here
+            // But we don't have a direct way to update the prop
+          }
+        }
+      } catch (error) {
+        console.error("Error checking for events:", error);
+      }
+    }
+  }, [events, noteId]);
+
   // Process content to remove special tag syntax for cleaner preview
   const getCleanContent = (text) => {
     if (!text) return '';
-    
-    // Remove location, date, time, and file tags with a simpler representation
-    // and make them bold with <strong> tags
     let cleaned = text
-      .replace(/@location\{([^}]+)\}/g, '<strong>📍 $1</strong>') 
-      .replace(/!date\{([^}]+)\}/g, '<strong>📅 $1</strong>')
-      .replace(/#time\{([^}]+)\}/g, '<strong>🕒 $1</strong>')
-      .replace(/\$file\{([^}]+)\}/g, '<strong>📎 $1</strong>'); 
+      .replace(/@location\{([^}]+)\}/g, 
+        '<strong class="inline-flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg>$1</strong>'
+      )
+      .replace(/!date\{([^}]+)\}/g, 
+        '<strong class="inline-flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>$1</strong>'
+      )
+      .replace(/#time\{([^}]+)\}/g, 
+        '<strong class="inline-flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>$1</strong>'
+      )
+      .replace(/\$file\{([^}]+)\}/g, 
+        '<strong class="inline-flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>$1</strong>'
+      );
     
-    // Use a longer but safe truncation that won't break HTML tags
-    if (cleaned.length > 370) {
-      const truncated = cleaned.substring(0, 370);
-      // Check if we're in the middle of an HTML tag
+    if (cleaned.length > 8000) {
+      const truncated = cleaned.substring(0, 8000);
       const lastOpeningTag = truncated.lastIndexOf('<');
       const lastClosingTag = truncated.lastIndexOf('>');
       
       if (lastOpeningTag > lastClosingTag) {
-        // We're inside a tag, so truncate before the tag
         return truncated.substring(0, lastOpeningTag) + '...';
       }
       return truncated + '...';
@@ -173,92 +196,110 @@ const NoteCard = ({
       />
 
       {/* Card Footer */}
-      <div className="flex items-center justify-between mt-auto pt-2">
-        <div className="flex flex-wrap gap-1 overflow-hidden" style={{maxWidth: "calc(100% - 110px)"}}>
-          {/* Display tags with "show more" indicator when needed */}
-          {tags && tags.length > 0 && (
-            <>
-              {tags.slice(0, 2).map((tag, index) => (
-                <span 
-                  key={index}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onTagClick(tag);
-                  }}
-                  className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer truncate max-w-[100px]"
-                  title={tag}
-                >
-                  #{tag.length > 15 ? tag.substring(0, 15) + '...' : tag}
-                </span>
-              ))}
-              {tags.length > 2 && (
-                <span 
-                  className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded cursor-pointer"
-                  title={tags.slice(2).join(', ')}
-                >
-                  +{tags.length - 2}
-                </span>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
-          {/* Attachment indicator */}
-          {attachments && attachments.length > 0 && (
-            <div className="relative" title={`${attachments.length} attachment${attachments.length !== 1 ? 's' : ''}`}>
-              <MdAttachFile 
-                className="text-xl icon-btn text-slate-500/85 hover:text-slate-600/85 dark:hover:text-slate-300 dark:text-slate-400"
+      <div className="flex flex-col mt-auto pt-2">
+        {/* Tags section - moved to the top */}
+        {tags && tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 overflow-hidden mb-2">
+            {tags.slice(0, 3).map((tag, index) => (
+              <span 
+                key={index}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onTagClick(tag);
+                }}
+                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer truncate max-w-[100px]"
+                title={tag}
                 data-ignore-card-click="true"
-              />
-              {attachments.length > 1 && (
-                <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                  {attachments.length}
-                </span>
-              )}
-            </div>
-          )}
-          
-          {/* Color picker button */}
-          <div className="relative">
-            <MdColorLens
-              ref={colorButtonRef}
-              className="text-xl icon-btn text-orange-500/85 hover:text-orange-600/85 dark:hover:text-orange-600 dark:text-orange-400"
-              onClick={() => setShowColorPalette(!showColorPalette)}
-              data-ignore-card-click="true"
-            />
-            {/* Color palette dropdown */}
-            {showColorPalette && (
-              <div 
-                ref={colorPaletteRef}
-                className="absolute right-0 bottom-8 z-10 bg-white dark:bg-slate-800 shadow-lg rounded-md border dark:border-slate-600 p-2 w-48"
               >
-                <div className="grid grid-cols-5 gap-2">
-                  {colors.map((color, index) => (
-                    <div
-                      key={index}
-                      className={`h-6 w-6 rounded-full cursor-pointer border border-slate-300 dark:border-slate-500 ${
-                        color.bg
-                      } ${
-                        index === colorIndex
-                          ? "ring-2 ring-primary ring-offset-1"
-                          : ""
-                      }`}
-                      onClick={() => handleColorClick(index)}
-                      title={color.name}
-                    ></div>
-                  ))}
-                </div>
+                #{tag.length > 15 ? tag.substring(0, 15) + '...' : tag}
+              </span>
+            ))}
+            {tags.length > 3 && (
+              <span 
+                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded cursor-pointer"
+                title={tags.slice(3).join(', ')}
+                data-ignore-card-click="true"
+              >
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Icons and actions row */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 mr-2 flex-shrink-0">
+            {/* Calendar events indicator */}
+            {events && events.length > 0 && (
+              <div className="relative" title={`${events.length} event${events.length !== 1 ? 's' : ''}`}>
+                <MdOutlineEvent 
+                  className="text-xl text-green-500/85 dark:text-green-500"
+                />
+                {events.length > 1 && (
+                  <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+                    {events.length}
+                  </span>
+                )}
+              </div>
+            )}
+            
+            {/* Attachment indicator */}
+            {attachments && attachments.length > 0 && (
+              <div className="relative" title={`${attachments.length} attachment${attachments.length !== 1 ? 's' : ''}`}>
+                <MdAttachFile 
+                  className="text-xl text-slate-500/85 dark:text-slate-400"
+                />
+                {attachments.length > 1 && (
+                  <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
+                    {attachments.length}
+                  </span>
+                )}
               </div>
             )}
           </div>
 
-          {/* Delete button */}
-          <MdDelete
-            className="text-xl icon-btn text-red-500/85 hover:text-red-700/85 dark:hover:text-red-600 dark:text-red-400"
-            onClick={onDelete}
-            data-ignore-card-click="true"
-          />
+          <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
+            {/* Color picker button */}
+            <div className="relative">
+              <MdColorLens
+                ref={colorButtonRef}
+                className="text-xl icon-btn text-orange-500/85 hover:text-orange-600/85 dark:hover:text-orange-600 dark:text-orange-400"
+                onClick={() => setShowColorPalette(!showColorPalette)}
+                data-ignore-card-click="true"
+              />
+              {/* Color palette dropdown */}
+              {showColorPalette && (
+                <div 
+                  ref={colorPaletteRef}
+                  className="absolute right-0 bottom-8 z-10 bg-white dark:bg-slate-800 shadow-lg rounded-md border dark:border-slate-600 p-2 w-48"
+                >
+                  <div className="grid grid-cols-5 gap-2">
+                    {colors.map((color, index) => (
+                      <div
+                        key={index}
+                        className={`h-6 w-6 rounded-full cursor-pointer border border-slate-300 dark:border-slate-500 ${
+                          color.bg
+                        } ${
+                          index === colorIndex
+                            ? "ring-2 ring-primary ring-offset-1"
+                            : ""
+                        }`}
+                        onClick={() => handleColorClick(index)}
+                        title={color.name}
+                      ></div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Delete button */}
+            <MdDelete
+              className="text-xl icon-btn text-red-500/85 hover:text-red-700/85 dark:hover:text-red-600 dark:text-red-400"
+              onClick={onDelete}
+              data-ignore-card-click="true"
+            />
+          </div>
         </div>
       </div>
     </div>

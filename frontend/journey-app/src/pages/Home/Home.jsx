@@ -21,7 +21,10 @@ const Home = () => {
   const [userInfo, setUserInfo] = useState(null);
   const [isSearch, setIsSearch] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
-  const [sortType, setSortType] = useState('date-newest'); // Default sort: newest first
+  const [sortType, setSortType] = useState(() => {
+    // Get sort preference from localStorage or use default
+    return localStorage.getItem('noteSortPreference') || 'date-newest';
+  });
   const navigate = useNavigate();
   
   // State for delete confirmation modal
@@ -286,6 +289,18 @@ const sortNotes = (notes, type) => {
     getUserInfo();
   }, []);
 
+  const getEventsForNote = (noteId) => {
+    try {
+      const savedEvents = localStorage.getItem(`importedCalendarEvents_${noteId}`);
+      if (savedEvents) {
+        return JSON.parse(savedEvents) || [];
+      }
+    } catch (error) {
+      console.error("Error loading events for note:", error);
+    }
+    return [];
+  };
+
   return (
     <>
       <Navbar
@@ -294,6 +309,7 @@ const sortNotes = (notes, type) => {
         handleClearSearch={handleClearSearch}
         searchValue={searchTerm} 
         onSortChange={handleSortChange}
+        currentSortType={sortType} // Pass the current sort type
       />
 
       <div className="container mx-auto px-4">
@@ -302,6 +318,7 @@ const sortNotes = (notes, type) => {
             {allNotes.map((item) => (
               <NoteCard
                 key={item._id}
+                noteId={item._id}
                 title={item.title}
                 date={item.updatedOn || item.createdOn}
                 content={item.content}
@@ -309,6 +326,7 @@ const sortNotes = (notes, type) => {
                 isPinned={item.isPinned}
                 colorIndex={item.colorIndex || 0}
                 attachments={item.attachments || []} // Pass attachments array
+                events={getEventsForNote(item._id)} // Add this line to pass events
                 onEdit={() => handleEdit(item)}
                 onDelete={() => handleDeleteClick(item)}
                 onPinNote={() => updateIsPinned(item)}

@@ -259,7 +259,9 @@ const NotePage = () => {
 
     // Check for attachment changes, even if no content changed
     const hasAttachmentChanges =
-      pendingAttachments.length > 0 || pendingAttachmentDeletes.length > 0;
+      pendingAttachments.length > 0 ||
+      pendingAttachmentDeletes.length > 0 ||
+      JSON.stringify(attachments) !== JSON.stringify(initialAttachments);
 
     if (isEditMode) {
       const hasContentChanged =
@@ -1952,6 +1954,7 @@ const NotePage = () => {
                     content={content}
                     weatherData={weatherData}
                     fullWeatherResults={fullWeatherResults}
+                    noteId={id} // Pass the current note ID
                   />
                 </div>
               )}

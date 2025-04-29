@@ -4,14 +4,14 @@ import { useNavigate, Link, useLocation } from "react-router-dom";
 import SearchBar from "../SearchBar/Searchbar";
 import DarkModeToggle from "../DarkModeToggle/DarkModeToggle";
 import WaypointLogo from "../../assets/images/waypoint.png";
-import { MdSort, MdMap, MdCalendarMonth } from "react-icons/md";
+import { MdSort, MdMap, MdCalendarMonth, MdArrowDownward, MdArrowUpward } from "react-icons/md";
 import ReactDOM from "react-dom";
 
-const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSortChange, pageTitle }) => {
+const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSortChange, pageTitle, currentSortType }) => {
   const [searchQuery, setSearchQuery] = useState(searchValue || "");
   const [sortMenuOpen, setSortMenuOpen] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation(); // Use location to determine current page
+  const location = useLocation();
   const sortMenuRef = useRef(null);
   const sortButtonRef = useRef(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 });
@@ -53,7 +53,27 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
   }, [sortMenuOpen]);
 
   const onLogout = () => {
+    // Get all localStorage keys
+    const allKeys = Object.keys(localStorage);
+    
+    // Filter out calendar event keys which start with 'importedCalendarEvents_'
+    const keysToPreserve = allKeys.filter(key => key.startsWith('importedCalendarEvents_'));
+    
+    // Temporarily store calendar events data
+    const preservedData = {};
+    keysToPreserve.forEach(key => {
+      preservedData[key] = localStorage.getItem(key);
+    });
+    
+    // Clear all localStorage
     localStorage.clear();
+    
+    // Restore calendar events data
+    Object.keys(preservedData).forEach(key => {
+      localStorage.setItem(key, preservedData[key]);
+    });
+    
+    // Navigate to login page
     navigate("/login");
   };
 
@@ -75,6 +95,8 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
 
   const handleSort = (sortType) => {
     if (onSortChange) {
+      // Save sort preference to localStorage
+      localStorage.setItem('noteSortPreference', sortType);
       onSortChange(sortType);
     }
     setSortMenuOpen(false);
@@ -86,6 +108,27 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
 
   const handleCalendarClick = () => {
     navigate('/calendar');
+  };
+
+  // Get display text for current sort option
+  const getSortDisplayText = (sortType) => {
+    switch (sortType) {
+      case 'date-newest': return 'Newest';
+      case 'date-oldest': return 'Oldest';
+      case 'title-asc': return 'A-Z';
+      case 'title-desc': return 'Z-A';
+      default: return 'Sort';
+    }
+  };
+
+  // Get icon for current sort option
+  const getSortIcon = (sortType) => {
+    if (sortType === 'date-newest' || sortType === 'title-desc') {
+      return <MdArrowDownward className="text-sm" />;
+    } else if (sortType === 'date-oldest' || sortType === 'title-asc') {
+      return <MdArrowUpward className="text-sm" />;
+    }
+    return <MdSort className="text-xl" />;
   };
 
   const renderSortDropdown = () => {
@@ -104,25 +147,25 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
         <div className="py-1">
           <button 
             onClick={() => handleSort('date-newest')} 
-            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+            className={`w-full text-left px-4 py-2 text-sm ${currentSortType === 'date-newest' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600'} rounded-md`}
           >
             Date (Newest first)
           </button>
           <button 
             onClick={() => handleSort('date-oldest')} 
-            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+            className={`w-full text-left px-4 py-2 text-sm ${currentSortType === 'date-oldest' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600'} rounded-md`}
           >
             Date (Oldest first)
           </button>
           <button 
             onClick={() => handleSort('title-asc')} 
-            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+            className={`w-full text-left px-4 py-2 text-sm ${currentSortType === 'title-asc' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600'} rounded-md`}
           >
             Title (A-Z)
           </button>
           <button 
             onClick={() => handleSort('title-desc')} 
-            className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600 rounded-md"
+            className={`w-full text-left px-4 py-2 text-sm ${currentSortType === 'title-desc' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 font-medium' : 'text-gray-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600'} rounded-md`}
           >
             Title (Z-A)
           </button>
@@ -207,11 +250,11 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
             <button 
               ref={sortButtonRef}
               onClick={() => setSortMenuOpen(!sortMenuOpen)} 
-              className="flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
-              title="Sort notes"
+              className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
+              title={`Currently sorted by: ${getSortDisplayText(currentSortType)}`}
             >
-              <MdSort className="text-xl" />
-              <span className="hidden sm:inline text-sm">Sort</span>
+              {getSortIcon(currentSortType)}
+              <span className="text-sm">{getSortDisplayText(currentSortType)}</span>
             </button>
             
             {renderSortDropdown()}
