@@ -166,7 +166,7 @@ const NoteCard = ({
 
   return (
     <div
-      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[260px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
+      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[280px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
       onClick={handleCardClick}
     >
       {/* Card Header */}
@@ -227,7 +227,7 @@ const NoteCard = ({
         )}
 
         {/* Icons and actions row */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-2 mr-2 flex-shrink-0">
             {/* Calendar events indicator */}
             {events && events.length > 0 && (

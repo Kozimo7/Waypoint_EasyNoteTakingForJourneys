@@ -1540,6 +1540,19 @@ const NotePage = () => {
     return closestDate;
   };
 
+  const handleExportToChatResponse = (text) => {
+    setContent((prevContent) => {
+      if (cursorPosition !== null) {
+        const before = prevContent.substring(0, cursorPosition);
+        const after = prevContent.substring(cursorPosition);
+        return `${before}\n\n${text}\n\n${after}`;
+      }
+      return `${prevContent}\n\n${text}`;
+    });
+
+    showToastMessage("Chat response added to note", "info");
+  };
+
   return (
     <>
       <Navbar userInfo={userInfo} />
@@ -1960,7 +1973,7 @@ const NotePage = () => {
               )}
               {activeTab === "chat" && (
                 <div className="h-[calc(100vh-180px)]">
-                  <ChatView />
+                  <ChatView onExportToNote={handleExportToChatResponse} />
                 </div>
               )}
             </div>
