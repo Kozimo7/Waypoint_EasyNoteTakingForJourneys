@@ -2,11 +2,10 @@ import React, { useState, useRef, useEffect } from "react";
 import { sendMessage, clearChatHistory, loadConversationFromStorage } from "../../../utils/chat";
 import { FaLocationArrow, FaPaperPlane, FaTrash, FaFileExport } from "react-icons/fa";
 
-const ChatView = ({ onExportToNote }) => {
+const ChatView = ({ onExportToNote, noteId = 'global' }) => {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [exportFeedback, setExportFeedback] = useState(null);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -20,10 +19,10 @@ const ChatView = ({ onExportToNote }) => {
     inputRef.current?.focus();
   }, []);
 
-  // Load stored conversations when component mounts
+  // Load stored conversations when component mounts or noteId changes
   useEffect(() => {
     try {
-      const savedMessages = loadConversationFromStorage();
+      const savedMessages = loadConversationFromStorage(noteId);
       if (savedMessages && savedMessages.length > 0) {
         // Transform the messages to match your UI format
         const formattedMessages = savedMessages.map(msg => ({
@@ -31,11 +30,14 @@ const ChatView = ({ onExportToNote }) => {
           sender: msg.role === 'user' ? 'user' : 'ai'
         }));
         setMessages(formattedMessages);
+      } else {
+        // Clear messages when switching to a note with no history
+        setMessages([]);
       }
     } catch (error) {
       console.error("Error loading chat history:", error);
     }
-  }, []);
+  }, [noteId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -60,8 +62,8 @@ const ChatView = ({ onExportToNote }) => {
     setIsLoading(true);
     
     try {
-      // Send message to API and get response
-      const response = await sendMessage(input);
+      // Send message to API and get response - pass the noteId
+      const response = await sendMessage(input, noteId);
       
       // Add AI response to chat
       const aiMessage = { text: response, sender: "ai" };
@@ -94,31 +96,19 @@ const ChatView = ({ onExportToNote }) => {
 
   const handleClearChat = () => {
     setMessages([]);
-    clearChatHistory();
+    clearChatHistory(noteId);
   };
 
   const handleExportResponse = (messageText) => {
-    // Transform the text to match the note format
     const transformedText = messageText
     
-    // If onExportToNote is provided as a prop, call it with the transformed text
     if (typeof onExportToNote === 'function') {
       onExportToNote(transformedText);
-      
-      // Show feedback message
-      setExportFeedback("Exported to note!");
-      setTimeout(() => setExportFeedback(null), 2000); // Hide after 2 seconds
     } else {
-      // Fallback: copy to clipboard if export function not provided
       navigator.clipboard.writeText(transformedText)
-        .then(() => {
-          setExportFeedback("Copied to clipboard!");
-          setTimeout(() => setExportFeedback(null), 2000);
-        })
+        .then(() => {})
         .catch(err => {
           console.error("Failed to copy text: ", err);
-          setExportFeedback("Failed to copy.");
-          setTimeout(() => setExportFeedback(null), 2000);
         });
     }
   };
@@ -132,14 +122,8 @@ const ChatView = ({ onExportToNote }) => {
       .map(msg => msg.text)
       .join('\n\n');
     
-    // Transform the combined text
-    const transformedText = aiResponses;
-    
     if (typeof onExportToNote === 'function') {
-      onExportToNote(transformedText);
-      
-      setExportFeedback("Entire conversation exported!");
-      setTimeout(() => setExportFeedback(null), 2000);
+      onExportToNote(aiResponses);
     }
   };
 
@@ -196,18 +180,21 @@ const ChatView = ({ onExportToNote }) => {
                         : 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-200 rounded-tl-none'
                   }`}
                 >
-                  {msg.text}
-                  
-                  {/* Export button - only for AI messages that aren't errors */}
-                  {msg.sender === 'ai' && !msg.isError && (
-                    <button 
-                      onClick={() => handleExportResponse(msg.text)}
-                      className="absolute -bottom-3 -right-3 bg-primary text-white p-1 rounded-full hover:bg-blue-600 transition-colors shadow-md"
-                      title="Export to note"
-                    >
-                      <FaFileExport size={12} />
-                    </button>
-                  )}
+                  <div className="whitespace-pre-wrap relative pb-6">
+                    {msg.text}
+                    
+                    {/* Export button - only for AI messages that aren't errors */}
+                    {msg.sender === 'ai' && !msg.isError && (
+                      <button 
+                        onClick={() => handleExportResponse(msg.text)}
+                        className="absolute bottom-0 right-0 text-primary hover:text-blue-600 transition-colors flex items-center text-xs"
+                        title="Export to note"
+                      >
+                        <FaFileExport size={12} className="mr-1" />
+                        <span>Export</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -229,38 +216,43 @@ const ChatView = ({ onExportToNote }) => {
       
       {/* Input Form */}
       <form onSubmit={handleSubmit} className="p-3 border-t dark:border-slate-700">
-        <div className="flex">
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={handleInputChange}
-            placeholder="Ask about your journey..."
-            className="flex-1 p-2 border rounded-l-lg focus:outline-none focus:ring-2 focus:ring-primary dark:bg-slate-700 dark:border-slate-600 dark:text-white"
-            disabled={isLoading}
-          />
+        <div className="flex items-end gap-2">
+          <div className="relative flex-grow focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-0 rounded-md">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => {
+                handleInputChange(e);
+                e.target.style.height = "40px"; 
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 150)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSubmit(e);
+                }
+              }}
+              placeholder="Ask about your journey..."
+              className="w-full p-3 border rounded-md focus:outline-none dark:bg-slate-700 dark:border-slate-600 dark:text-white min-h-[40px] max-h-[150px] resize-none overflow-y-auto"
+              disabled={isLoading}
+              rows={1}
+            />
+          </div>
+          
           <button
             type="submit"
-            className="bg-primary text-white p-2 rounded-r-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+            className="bg-primary text-white p-2 rounded-full hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 w-10 h-10 flex items-center justify-center flex-shrink-0"
             disabled={isLoading || !input.trim()}
           >
             {isLoading ? (
               <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
             ) : (
-              <FaPaperPlane />
+              <FaPaperPlane size={14} />
             )}
           </button>
         </div>
       </form>
 
-      {/* Export feedback toast */}
-      {exportFeedback && (
-        <div className="fixed bottom-16 left-1/2 transform -translate-x-1/2 bg-green-500 text-white px-4 py-2 rounded-full shadow-lg z-50 animate-fade-in-out">
-          {exportFeedback}
-        </div>
-      )}
-
-      {/* Add this CSS for the typing animation and feedback message */}
       <style jsx>{`
         .typing-indicator {
           display: flex;

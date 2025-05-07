@@ -1973,7 +1973,10 @@ const NotePage = () => {
               )}
               {activeTab === "chat" && (
                 <div className="h-[calc(100vh-180px)]">
-                  <ChatView onExportToNote={handleExportToChatResponse} />
+                  <ChatView 
+                    onExportToNote={handleExportToChatResponse} 
+                    noteId={id !== 'new' ? id : 'new-note'} 
+                  />
                 </div>
               )}
             </div>

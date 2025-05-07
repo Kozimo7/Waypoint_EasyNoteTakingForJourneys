@@ -1,15 +1,22 @@
 import axios from "axios";
 
-// API configuration for Gemini
 const API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
 const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent";
 
-// Store conversation history for context
-let conversationHistory = [];
+const conversationHistories = {};
+
+// Get the conversation history for a specific note
+const getConversationHistory = (noteId = 'global') => {
+  // If no history exists for this note, initialize it
+  if (!conversationHistories[noteId]) {
+    conversationHistories[noteId] = initializeConversation();
+  }
+  return conversationHistories[noteId];
+};
 
 // Initialize with system message to set context for the AI
 const initializeConversation = () => {
-  conversationHistory = [
+  return [
     {
       role: "user",
       parts: [{
@@ -24,9 +31,11 @@ const initializeConversation = () => {
         - Safety information
 
         Please format your responses in a clear and organized manner.
+
         !date{xx/yy/zzzz} where xx is the day, yy is the month, and zzzz is the year.
         #time{xx:yy AM/PM} where xx is the hour, yy is the minutes, and AM/PM is the time of day.
         @location{xxxxxxxxxx} where xxxxxxxxxx is the name of the location.
+
         Do this for every date, time, and location mentioned in the conversation.
         Locations names are cities and locations too, such as "Eiffel Tower" etc.
         
@@ -44,8 +53,8 @@ const initializeConversation = () => {
   ];
 };
 
-// Call this when the component mounts
-initializeConversation();
+// Initialize the global conversation
+conversationHistories['global'] = initializeConversation();
 
 // Validate API key configuration
 if (!API_KEY) {
@@ -53,13 +62,16 @@ if (!API_KEY) {
 }
 
 // Send message to the Gemini API
-export const sendMessage = async (message) => {
+export const sendMessage = async (message, noteId = 'global') => {
   try {
     // Check if API key is configured
     if (!API_KEY) {
       throw new Error("Gemini API key is not configured. Please set up your API key in the .env file.");
     }
 
+    // Get the conversation history for this note
+    const conversationHistory = getConversationHistory(noteId);
+    
     // Add user message to history
     const userMessage = { 
       role: "user", 
@@ -68,7 +80,6 @@ export const sendMessage = async (message) => {
     conversationHistory.push(userMessage);
     
     // Create a copy of conversation history for the API request
-    // Limited to the most recent messages to stay within token limits
     const recentConversation = [...conversationHistory];
     
     // Create the request payload according to Gemini API docs
@@ -78,7 +89,7 @@ export const sendMessage = async (message) => {
         temperature: 0.7,
         topK: 40,
         topP: 0.95,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
       },
       safetySettings: [
         {
@@ -127,7 +138,7 @@ export const sendMessage = async (message) => {
     conversationHistory.push(assistantMessage);
     
     // Save conversation to localStorage for persistence
-    saveConversationToStorage();
+    saveConversationToStorage(noteId);
     
     return aiResponseText;
   } catch (error) {
@@ -155,43 +166,46 @@ export const sendMessage = async (message) => {
 };
 
 // Load conversation from localStorage
-export const loadConversationFromStorage = () => {
+export const loadConversationFromStorage = (noteId = 'global') => {
   try {
-    const savedConversation = localStorage.getItem("chatConversation");
+    const storageKey = `chatConversation_${noteId}`;
+    const savedConversation = localStorage.getItem(storageKey);
     if (savedConversation) {
-      conversationHistory = JSON.parse(savedConversation);
-      // Convert messages to a format suitable for the UI
-      return conversationHistory
-        .filter(msg => msg.role !== "system")
+      conversationHistories[noteId] = JSON.parse(savedConversation);
+      return conversationHistories[noteId]
+        .slice(2) // Skip the initial system prompt and response
         .map(msg => ({
           content: msg.parts[0].text,
           role: msg.role
         }));
     }
   } catch (error) {
-    console.error("Error loading conversation from storage:", error);
+    console.error(`Error loading conversation from storage for note ${noteId}:`, error);
   }
   return [];
 };
 
 // Save conversation to localStorage
-const saveConversationToStorage = () => {
+const saveConversationToStorage = (noteId = 'global') => {
   try {
-    localStorage.setItem("chatConversation", JSON.stringify(conversationHistory));
+    const storageKey = `chatConversation_${noteId}`;
+    localStorage.setItem(storageKey, JSON.stringify(conversationHistories[noteId]));
   } catch (error) {
-    console.error("Error saving conversation to storage:", error);
+    console.error(`Error saving conversation to storage for note ${noteId}:`, error);
   }
 };
 
 // Clear chat history
-export const clearChatHistory = () => {
-  initializeConversation();
-  localStorage.removeItem("chatConversation");
+export const clearChatHistory = (noteId = 'global') => {
+  conversationHistories[noteId] = initializeConversation();
+  const storageKey = `chatConversation_${noteId}`;
+  localStorage.removeItem(storageKey);
 };
 
 // Export conversation
-export const exportConversation = () => {
-  const conversationText = conversationHistory
+export const exportConversation = (noteId = 'global') => {
+  const history = conversationHistories[noteId] || [];
+  const conversationText = history
     .slice(2) // Skip the initial system prompt and response
     .map(msg => `${msg.role === 'user' ? 'You' : 'Assistant'}: ${msg.parts[0].text}`)
     .join('\n\n');
@@ -201,7 +215,7 @@ export const exportConversation = () => {
   
   const a = document.createElement('a');
   a.href = url;
-  a.download = `journey-chat-${new Date().toISOString().split('T')[0]}.txt`;
+  a.download = `journey-chat-${noteId}-${new Date().toISOString().split('T')[0]}.txt`;
   a.click();
   
   URL.revokeObjectURL(url);
