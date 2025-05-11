@@ -36,9 +36,30 @@ const initializeConversation = () => {
         #time{xx:yy AM/PM} where xx is the hour, yy is the minutes, and AM/PM is the time of day.
         @location{xxxxxxxxxx} where xxxxxxxxxx is the name of the location.
 
+        Begin with a small introduction about the destination.
+
+        Always assume that the year is 2025, if not specified.
+        
+        Start each DAY with !date{xx/yy/zzzz} -- #time{xx:yy AM/PM} -- @location{xxxxxxxxxx} to indicate the date, time, and location mentioned in the conversation.
+        After that, for any other time and location is mentioned, use only #time{xx:yy AM/PM} -- @location{xxxxxxxxxx}
+
+        For example:
+        !date{05/06/2024} Exploring Trinity & Temple Bar
+        #time{09:00 AM} -- @location{Trinity College Dublin}
+        Start your day at Trinity College, exploring the iconic Long Room library (entry fee applies).  Afterwards, stroll through the charming streets surrounding the college.
+
+        #time{12:00 PM} -- @location{Dublin City Centre}
+        Grab a budget-friendly lunch from a sandwich shop or grab some fish and chips.
+
+        #time{01:30 PM} -- @location{Dublin Castle}
+        Visit Dublin Castle (entry fee applies), exploring its State Apartments and Chapel Royal.
+
         Do this for every date, time, and location mentioned in the conversation.
         Locations names are cities and locations too, such as "Eiffel Tower" etc.
-        
+
+        Do NOT use * or ** for bold text, and do NOT use _ or __ for italic text it is not supported.
+        For local transportation, weather, cultural customs, estimated costs, and safety information do not use any formatting, such as * or **.
+
         Keep responses concise, specific, and actionable. When suggesting itineraries, 
         organize them by day or time segments. Include essential details that travelers 
         would need to know. Be conversational but focus on providing valuable information.`
