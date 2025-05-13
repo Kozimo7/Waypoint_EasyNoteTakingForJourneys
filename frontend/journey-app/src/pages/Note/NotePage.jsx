@@ -847,9 +847,9 @@ const NotePage = () => {
     const parts = [];
     let lastIndex = 0;
 
-    // Update regex to include file references
+    // Regex to include file references and URLs
     const combinedRegex =
-      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\}|\$file\{([^}]+)\})/g;
+      /(@location\{([^}]+)\}|!date\{([^}]+)\}|#time\{([^}]+)\}|\$file\{([^}]+)\}|(https?:\/\/[^\s]+)|(www\.[^\s]+))/g;
     let match;
 
     const routeInfo = mapViewRef.current?.getRouteInformation?.();
@@ -893,8 +893,40 @@ const NotePage = () => {
 
       const matchedText = match[0];
 
-      // Add this new case for file references
-      if (matchedText.startsWith("$file")) {
+      // Handle direct URLs (http:// or https://)
+      if (match[6]) {
+        const url = match[6]; // This is the captured URL with http(s)://
+        parts.push(
+          <a
+            key={`url-${match.index}`}
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-500 font-semibold hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {url}
+          </a>
+        );
+      }
+      // Handle www. URLs 
+      else if (match[7]) {
+        const wwwUrl = match[7]; // This is the captured URL starting with www.
+        parts.push(
+          <a
+            key={`url-${match.index}`}
+            href={`https://${wwwUrl}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-500 font-semibold hover:underline"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {wwwUrl}
+          </a>
+        );
+      }
+      // Handle file references
+      else if (matchedText.startsWith("$file")) {
         const fileValue = match[5]; // Fifth capture group
 
         // Find the referenced file
@@ -946,7 +978,9 @@ const NotePage = () => {
             </span>
           );
         }
-      } else if (matchedText.startsWith("!date")) {
+      }
+      // Handle dates
+      else if (matchedText.startsWith("!date")) {
         const dateValue = match[3];
 
         try {
@@ -1029,7 +1063,9 @@ const NotePage = () => {
         );
 
         currentSection = dateValue;
-      } else if (matchedText.startsWith("@location")) {
+      }
+      // Handle locations
+      else if (matchedText.startsWith("@location")) {
         const locationName = match[2];
 
         const correspondingMapLocation = locations.find(
@@ -1086,6 +1122,7 @@ const NotePage = () => {
           </span>
         );
 
+        // Route info 
         if (routeInfo && routeInfo.legs && routeInfo.total) {
           let routeLeg = null;
 
@@ -1136,7 +1173,9 @@ const NotePage = () => {
             );
           }
         }
-      } else if (matchedText.startsWith("#time")) {
+      }
+      // Handle times
+      else if (matchedText.startsWith("#time")) {
         const timeValue = match[4];
         const timePosition = match.index;
 
