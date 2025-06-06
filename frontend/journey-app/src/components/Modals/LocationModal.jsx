@@ -8,6 +8,7 @@ import {
   FaMapMarkerAlt,
   FaExternalLinkAlt,
 } from "react-icons/fa";
+import { getPhotoUrl } from '../../utils/photoUtils';
 
 const LocationModal = ({ isOpen, onClose, location }) => {
   const [placeDetails, setPlaceDetails] = useState(null);
@@ -363,6 +364,28 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                         Maps
                       </a>
                     </div>
+                  )}
+                </div>
+              )}
+
+              {/* Photo by reference */}
+              {placeDetails.photo?.photoReference && (
+                <div className="mb-4">
+                  <img
+                    src={getPhotoUrl(placeDetails.photo.photoReference, 400)}
+                    alt={placeDetails.name}
+                    className="w-full h-48 object-cover rounded-lg"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                    }}
+                  />
+                  {placeDetails.photo.attributions && (
+                    <div 
+                      className="text-xs text-gray-500 mt-1"
+                      dangerouslySetInnerHTML={{ 
+                        __html: placeDetails.photo.attributions[0] 
+                      }}
+                    />
                   )}
                 </div>
               )}

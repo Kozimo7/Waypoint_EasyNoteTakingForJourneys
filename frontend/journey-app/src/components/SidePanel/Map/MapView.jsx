@@ -270,19 +270,20 @@ export const MapView = forwardRef(
                     lng: result.geometry.location.lng(),
                   },
                   placeId: result.place_id,
-                  uniqueId:
-                    result.place_id || loc.locationName.toLowerCase().trim(), // Add unique ID
+                  uniqueId: result.place_id || loc.locationName.toLowerCase().trim(),
                   name: result.name,
-                  photo: result.photos?.[0]?.getUrl({
-                    maxWidth: 200,
-                    maxHeight: 200,
-                  }),
+                  photo: result.photos?.[0] ? {
+                    photoReference: result.photos[0].photo_reference,
+                    attributions: result.photos[0].html_attributions,
+                    getUrl: result.photos[0].getUrl.bind(result.photos[0]) 
+                  } : null,
                   address: result.formatted_address,
+                  opening_hours: result.opening_hours, // Add this line
                 });
               } else {
                 resolve({
                   ...loc,
-                  uniqueId: loc.locationName.toLowerCase().trim(), // Add unique ID even if geocoding fails
+                  uniqueId: loc.locationName.toLowerCase().trim(),
                 });
               }
             });
@@ -1430,9 +1431,18 @@ export const MapView = forwardRef(
                   {selectedMarker.photo && (
                     <div className="mt-2 h-24 w-full overflow-hidden rounded">
                       <img
-                        src={selectedMarker.photo}
+                        src={selectedMarker.photo.getUrl ? 
+                          selectedMarker.photo.getUrl({ maxWidth: 300, maxHeight: 200 }) :
+                          selectedMarker.photo.photoReference ? 
+                            `https://maps.googleapis.com/maps/api/place/photo?maxwidth=300&photo_reference=${selectedMarker.photo.photoReference}&key=${import.meta.env.VITE_GOOGLE_MAPS_API}` :
+                            null
+                        }
                         alt={selectedMarker.name || selectedMarker.locationName}
                         className="w-full h-full object-cover"
+                        onError={(e) => {
+                          console.log('Image failed to load:', e.target.src);
+                          e.target.style.display = 'none';
+                        }}
                       />
                     </div>
                   )}
@@ -1866,7 +1876,7 @@ export const MapView = forwardRef(
                           </span>
                           <div className="flex-grow">
                             <span className="text-sm dark:text-white font-medium">
-                              {location.locationName }
+                              {location.locationName}
                             </span>
                             {location.address && (
                               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate max-w-[220px]">
