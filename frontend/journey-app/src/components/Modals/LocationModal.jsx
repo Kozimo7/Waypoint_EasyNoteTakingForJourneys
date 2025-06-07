@@ -8,7 +8,6 @@ import {
   FaMapMarkerAlt,
   FaExternalLinkAlt,
 } from "react-icons/fa";
-import { getPhotoUrl } from '../../utils/photoUtils';
 
 const LocationModal = ({ isOpen, onClose, location }) => {
   const [placeDetails, setPlaceDetails] = useState(null);
@@ -163,13 +162,23 @@ const LocationModal = ({ isOpen, onClose, location }) => {
             </div>
           ) : placeDetails ? (
             <div className="space-y-6">
-              {/* Hero image */}
+              {/* Hero image - only keep main photo */}
               {placeDetails.photos && placeDetails.photos[0] && (
                 <div className="h-64 w-full rounded-lg overflow-hidden">
                   <img
-                    src={placeDetails.photos[0].getUrl({ maxWidth: 1000 })}
+                    src={
+                      placeDetails.photos[0].getUrl ? 
+                        placeDetails.photos[0].getUrl({ maxWidth: 800, maxHeight: 400 }) :
+                        placeDetails.photos[0].photoReference ? 
+                          `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=${placeDetails.photos[0].photoReference}&key=${import.meta.env.VITE_GOOGLE_MAPS_API}` :
+                          null
+                    }
                     alt={placeDetails.name}
                     className="w-full h-full object-cover"
+                    onError={(e) => {
+                      console.log('Main image failed to load');
+                      e.target.parentElement.style.display = 'none';
+                    }}
                   />
                 </div>
               )}
@@ -282,31 +291,8 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                 </div>
               )}
 
-              {/* Photo gallery */}
-              {placeDetails.photos && placeDetails.photos.length > 1 && (
-                <div className="pt-6 border-t dark:border-slate-700">
-                  <h3 className="text-lg font-medium mb-4 dark:text-white">
-                    Photos
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {placeDetails.photos.slice(1, 7).map((photo, index) => (
-                      <div
-                        key={index}
-                        className="aspect-square rounded-md overflow-hidden"
-                      >
-                        <img
-                          src={photo.getUrl({ maxWidth: 400 })}
-                          alt={`${placeDetails.name} - Photo ${index + 1}`}
-                          className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Reviews section */}
-              {placeDetails.reviews && placeDetails.reviews.length > 0 && (
+                  {/* Reviews section */}
+              {/* {placeDetails.reviews && placeDetails.reviews.length > 0 && (
                 <div className="pt-6 border-t dark:border-slate-700">
                   <h3 className="text-lg font-medium mb-4 dark:text-white">
                     Reviews
@@ -366,10 +352,10 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                     </div>
                   )}
                 </div>
-              )}
+              )} */}
 
-              {/* Photo by reference */}
-              {placeDetails.photo?.photoReference && (
+                  {/* Photo by reference */}
+              {/* {placeDetails.photo?.photoReference && (
                 <div className="mb-4">
                   <img
                     src={getPhotoUrl(placeDetails.photo.photoReference, 400)}
@@ -388,7 +374,7 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                     />
                   )}
                 </div>
-              )}
+              )} */}
             </div>
           ) : (
             <div className="text-center py-8 text-slate-600 dark:text-slate-300">
