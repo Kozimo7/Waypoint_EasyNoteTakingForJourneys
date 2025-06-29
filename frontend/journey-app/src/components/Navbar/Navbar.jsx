@@ -16,14 +16,12 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
   const sortButtonRef = useRef(null);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, right: 0 });
 
-  // Check if we're on the home page
   const isHomePage = location.pathname === "/" || location.pathname === "/dashboard";
 
   useEffect(() => {
     setSearchQuery(searchValue || "");
   }, [searchValue]);
 
-  // Close sort menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -53,27 +51,21 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
   }, [sortMenuOpen]);
 
   const onLogout = () => {
-    // Get all localStorage keys
     const allKeys = Object.keys(localStorage);
     
-    // Filter out calendar event keys which start with 'importedCalendarEvents_'
     const keysToPreserve = allKeys.filter(key => key.startsWith('importedCalendarEvents_'));
     
-    // Temporarily store calendar events data
     const preservedData = {};
     keysToPreserve.forEach(key => {
       preservedData[key] = localStorage.getItem(key);
     });
     
-    // Clear all localStorage
     localStorage.clear();
     
-    // Restore calendar events data
     Object.keys(preservedData).forEach(key => {
       localStorage.setItem(key, preservedData[key]);
     });
     
-    // Navigate to login page
     navigate("/login");
   };
 
@@ -95,7 +87,6 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
 
   const handleSort = (sortType) => {
     if (onSortChange) {
-      // Save sort preference to localStorage
       localStorage.setItem('noteSortPreference', sortType);
       onSortChange(sortType);
     }
@@ -110,7 +101,6 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
     navigate('/calendar');
   };
 
-  // Get display text for current sort option
   const getSortDisplayText = (sortType) => {
     switch (sortType) {
       case 'date-newest': return 'Newest';
@@ -177,7 +167,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
 
   return (
     <div className="bg-white dark:bg-slate-800 flex items-center justify-between px-6 py-2 drop-shadow transition-colors">
-      {/* Logo section - keep left-aligned */}
+      {/* Logo section */}
       <div className="flex-shrink-0">
         <Link 
           to="/dashboard" 
@@ -189,7 +179,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
         </Link>
       </div>
 
-      {/* Center section with either page title or search functionality */}
+      {/* Center section */}
       <div className="flex items-center justify-center gap-4">
         {pageTitle ? (
           <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
@@ -211,7 +201,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
               )}
             </div>
             
-            {/* Search bar - centered */}
+            {/* Search bar */}
             <div className="w-full">
               {onSearchNotes && (
                 <SearchBar
@@ -242,7 +232,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
         )}
       </div>
 
-      {/* Controls section - keep right-aligned */}
+      {/* Controls section */}
       <div className="flex items-center gap-4 flex-shrink-0">
         {/* Sort Button */}
         {onSortChange && (

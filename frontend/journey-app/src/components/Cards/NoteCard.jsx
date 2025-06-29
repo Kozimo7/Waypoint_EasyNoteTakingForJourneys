@@ -69,8 +69,8 @@ const NoteCard = ({
   onColorChange,
   colorIndex = 0,
   attachments = [],
-  events = [], // New prop for calendar events
-  noteId = 'global', // Add the noteId prop with a default value
+  events = [],
+  noteId = 'global', 
 }) => {
   const [showColorPalette, setShowColorPalette] = useState(false);
   const colorPaletteRef = useRef(null);
@@ -82,7 +82,6 @@ const NoteCard = ({
   };
 
   const handleCardClick = (e) => {
-    // Don't trigger edit when clicking on other interactive elements
     if (
       e.target.closest("[data-ignore-card-click]") ||
       e.target.tagName === "BUTTON" ||
@@ -94,7 +93,6 @@ const NoteCard = ({
     onEdit();
   };
 
-  // Close color palette when clicking outside
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -114,17 +112,14 @@ const NoteCard = ({
     };
   }, [showColorPalette]);
 
-  // Load events from localStorage if they aren't passed as props
   useEffect(() => {
     if (!events || events.length === 0) {
       try {
-        // Try to load events from localStorage using the note-specific key
         const savedEvents = localStorage.getItem(`importedCalendarEvents_${noteId || 'global'}`);
         if (savedEvents) {
           const parsedEvents = JSON.parse(savedEvents);
           if (parsedEvents && parsedEvents.length > 0) {
-            // If we found events, you could update some local state here
-            // But we don't have a direct way to update the prop
+            // If we found events, update state here
           }
         }
       } catch (error) {
@@ -133,7 +128,6 @@ const NoteCard = ({
     }
   }, [events, noteId]);
 
-  // Process content to remove special tag syntax for cleaner preview
   const getCleanContent = (text) => {
     if (!text) return '';
     let cleaned = text
@@ -189,7 +183,7 @@ const NoteCard = ({
         />
       </div>
 
-      {/* Card Content - Adjust to prevent horizontal scrolling */}
+      {/* Card Content  */}
       <p 
         className="text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow overflow-y-auto overflow-x-hidden max-h-[120px] break-words"
         dangerouslySetInnerHTML={{ __html: getCleanContent(content) }}
@@ -197,7 +191,7 @@ const NoteCard = ({
 
       {/* Card Footer */}
       <div className="flex flex-col mt-auto pt-2">
-        {/* Tags section - moved to the top */}
+        {/* Tags section */}
         {tags && tags.length > 0 && (
           <div className="flex flex-wrap gap-1 overflow-hidden mb-2">
             {tags.slice(0, 3).map((tag, index) => (

@@ -14,19 +14,16 @@ mongoose.connect(config.connectionString)
   .then(() => console.log("MongoDB connected successfully."))
   .catch(err => console.error("MongoDB connection error:", err));
 
-// --- GridFS Setup ---
 let gridfsBucket;
 const conn = mongoose.connection;
 
-// Wait for the connection to open before setting up the app and GridFS
 conn.once('open', () => {
   console.log("MongoDB connection open.");
   gridfsBucket = new mongoose.mongo.GridFSBucket(conn.db, {
-    bucketName: 'uploads' // Collection name for files
+    bucketName: 'uploads' 
   });
   console.log("GridFS Bucket Initialized.");
 
-  // --- Multer Storage Engine ---
   const upload = multer({
     storage: multer.memoryStorage(),
     fileFilter: function (req, file, cb) {
@@ -37,9 +34,6 @@ conn.once('open', () => {
       }
     }
   });
-  // --- End GridFS Setup ---
-
-  // --- Express App Setup ---
   const app = express();
 
   app.use(express.json());
@@ -299,26 +293,20 @@ conn.once('open', () => {
         return res.status(400).json({ error: true, message: "Note not found" });
       }
 
-      // Delete attachment files from GridFS
       for (const fileId of note.attachments) {
         try {
-          // Convert fileId string to ObjectId
           const objectId = new mongoose.Types.ObjectId(fileId.fileId);
           
-          // Check if file exists before deletion
           const file = await gridfsBucket.find({ _id: objectId }).toArray();
           if (file.length === 0) {
             console.log(`Warning: File ${fileId.fileId} not found in GridFS, skipping deletion`);
             continue;
           }
           
-          // Delete the file
           await gridfsBucket.delete(objectId);
           console.log(`Successfully deleted file ${fileId.fileId}`);
         } catch (error) {
-          // Log error but continue with other files
           console.error(`Error deleting file ${fileId.fileId}: ${error.message}`);
-          // Don't throw the error - we want to continue with other files
         }
       }
 
@@ -398,8 +386,6 @@ conn.once('open', () => {
     }
   });
 
-  // --- Attachment Routes ---
-
   // Upload Attachment(s) to a Note
   app.post("/notes/:noteId/attachments", authentificateToken, upload.array('attachments'), async (req, res) => {
     const noteId = req.params.noteId;
@@ -420,22 +406,17 @@ conn.once('open', () => {
         return res.status(404).json({ error: true, message: "Note not found" });
       }
 
-      // Process each file and store in GridFS
       const uploadPromises = req.files.map(async (file) => {
-        // Create a unique filename
         const filename = Date.now() + '-' + file.originalname;
         
-        // Create a upload stream to GridFS
         const uploadStream = gridfsBucket.openUploadStream(filename, {
           contentType: file.mimetype
         });
         
-        // Convert the file buffer to a readable stream and pipe it
         const readableFileStream = new Readable();
         readableFileStream.push(file.buffer);
-        readableFileStream.push(null); // Signal the end of the stream
+        readableFileStream.push(null); 
         
-        // Return a promise that resolves when the upload is complete
         return new Promise((resolve, reject) => {
           readableFileStream.pipe(uploadStream)
             .on('error', reject)
@@ -449,7 +430,6 @@ conn.once('open', () => {
         });
       });
 
-      // Wait for all uploads to complete
       const newAttachments = await Promise.all(uploadPromises);
       
       note.attachments.push(...newAttachments);
@@ -518,31 +498,27 @@ conn.once('open', () => {
     try {
       const fileObjectId = new mongoose.Types.ObjectId(fileId);
       
-      // Use findOneAndUpdate to atomically update the document
-      // This avoids the version conflict by doing the update in a single operation
       const result = await Note.findOneAndUpdate(
         { 
           _id: noteId, 
           userId: user._id,
-          "attachments.fileId": fileObjectId  // Make sure the attachment exists
+          "attachments.fileId": fileObjectId
         },
         { 
-          $pull: { attachments: { fileId: fileObjectId } },  // Remove the matching attachment
-          $set: { updatedOn: new Date() }  // Update the timestamp
+          $pull: { attachments: { fileId: fileObjectId } },
+          $set: { updatedOn: new Date() } 
         },
-        { new: true }  // Return the updated document
+        { new: true }  
       );
 
       if (!result) {
         return res.status(404).json({ error: true, message: "Note or attachment not found" });
       }
 
-      // Only try to delete the file from GridFS after successfully updating the document
       try {
         await gridfsBucket.delete(fileObjectId);
       } catch (gridFsError) {
         console.warn(`GridFS delete warning: File ${fileId} might have already been deleted or not found.`);
-        // Continue execution even if GridFS deletion fails
       }
 
       res.json({ error: false, message: "Attachment deleted successfully" });
@@ -556,13 +532,12 @@ conn.once('open', () => {
     }
   });
 
-  // --- End Attachment Routes ---
 
   app.listen(8000, () => {
     console.log("Server listening on port 8000");
   });
 
-}); // End of conn.once('open') callback
+}); 
 
 conn.on('error', (err) => {
   console.error("MongoDB connection error event:", err);

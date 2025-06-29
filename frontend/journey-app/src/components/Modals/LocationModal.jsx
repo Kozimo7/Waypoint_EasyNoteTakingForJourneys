@@ -19,7 +19,6 @@ const LocationModal = ({ isOpen, onClose, location }) => {
       fetchPlaceDetails();
     }
 
-    // Clean up when modal closes
     return () => {
       if (!isOpen) {
         setPlaceDetails(null);
@@ -162,7 +161,7 @@ const LocationModal = ({ isOpen, onClose, location }) => {
             </div>
           ) : placeDetails ? (
             <div className="space-y-6">
-              {/* Hero image - only keep main photo */}
+              {/* Main photo */}
               {placeDetails.photos && placeDetails.photos[0] && (
                 <div className="h-64 w-full rounded-lg overflow-hidden">
                   <img
@@ -200,7 +199,7 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                           i < Math.floor(placeDetails.rating)
                             ? "text-yellow-400"
                             : i < placeDetails.rating
-                            ? "text-yellow-300" // For partial stars
+                            ? "text-yellow-300" 
                             : "text-slate-300 dark:text-slate-600"
                         }`}
                       />

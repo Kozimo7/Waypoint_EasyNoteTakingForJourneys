@@ -44,7 +44,6 @@ export const parseICSFile = (icsContent) => {
       const match = content.match(regex);
       
       if (!match) {
-        // Try alternate format without TZID
         const simpleRegex = new RegExp(`${field}:([^\\r\\n]+)`, 'i');
         const simpleMatch = content.match(simpleRegex);
         if (!simpleMatch) return null;
@@ -79,7 +78,6 @@ export const parseICSFile = (icsContent) => {
         // Create date with timezone info if available
         const date = new Date(Date.UTC(year, month, day, hour, minute, second));
         
-        // Add timezone info
         if (timezone) {
           date.icsTimezone = timezone;
         }
@@ -141,7 +139,7 @@ export const parseICSFile = (icsContent) => {
         };
       }
       
-      // Process attendees (simplified)
+      // Process attendees
       const attendeeRegex = /ATTENDEE[^:]*:([^\r\n]+)/gi;
       let attendeeMatch;
       while ((attendeeMatch = attendeeRegex.exec(eventContent)) !== null) {
@@ -156,7 +154,6 @@ export const parseICSFile = (icsContent) => {
         });
       }
       
-      // Get all custom X- properties
       eventData.additionalProperties = getCustomProperties(eventContent);
     }
 

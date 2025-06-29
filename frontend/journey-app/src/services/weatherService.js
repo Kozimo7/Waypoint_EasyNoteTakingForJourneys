@@ -2,15 +2,12 @@ import axios from "axios";
 
 const API_KEY = import.meta.env.VITE_OPEN_WEATHER_API;
 
-// Update the getWeatherForecast function to handle enhanced location data
 export const getWeatherForecast = async (location, timeContext) => {
   try {
-    // Step 1: Get coordinates for the location
     console.log(
       `Fetching weather for location: ${typeof location === 'object' ? location.name : location}, time: ${timeContext}`
     );
 
-    // Handle potential bad location names
     if (!location) {
       console.error("Invalid location");
       throw new Error("Invalid location name");
@@ -18,7 +15,6 @@ export const getWeatherForecast = async (location, timeContext) => {
 
     let coordinates;
 
-    // Check for all possible coordinate formats comprehensively
     if (typeof location === 'object') {
       
       // Option 1: Use coordinates object
@@ -61,31 +57,27 @@ export const getWeatherForecast = async (location, timeContext) => {
       coordinates = await getCoordinates(preprocessLocation(location));
     }
 
-    // Step 2: Parse the time to decide which API to use
+    // Parse the time to decide which API to use
     const timeDate = parseTime(timeContext);
     const now = new Date();
 
-    // Calculate both day difference and total hour difference for more precise comparison
+    // Calculate day difference and total hour difference 
     const diffDays = Math.round((timeDate - now) / (1000 * 60 * 60 * 24));
     const diffHours = (timeDate - now) / (1000 * 60 * 60);
 
     console.log("Time difference in days:", diffDays);
     console.log("Time difference in hours:", diffHours);
 
-    // Check if the requested time is in the past
     const isInPast = timeDate < now;
     console.log("Is requested time in the past?", isInPast);
 
-    // For historical data (past dates or today's past times)
     if (isInPast) {
-      // Format the requested time for better logging
       const requestedTimeFormatted = timeDate.toLocaleString();
       console.log(`Using historical weather API for ${requestedTimeFormatted} (${diffHours.toFixed(2)} hours ago)`);
       
-      // Calculate start and end timestamps (30 minutes before and after the target time)
       const targetTimestamp = Math.floor(timeDate.getTime() / 1000);
-      const startTimestamp = targetTimestamp - 1800; // 30 minutes before
-      const endTimestamp = targetTimestamp + 1800;   // 30 minutes after
+      const startTimestamp = targetTimestamp - 1800; 
+      const endTimestamp = targetTimestamp + 1800;   
       
       try {
         const historyResponse = await axios.get(
@@ -93,7 +85,6 @@ export const getWeatherForecast = async (location, timeContext) => {
         );
         
         if (historyResponse.data.list && historyResponse.data.list.length > 0) {
-          // Find the closest historical data point to our target time
           let closestHistorical = historyResponse.data.list[0];
           let minDiff = Math.abs(closestHistorical.dt - targetTimestamp);
           
@@ -112,14 +103,11 @@ export const getWeatherForecast = async (location, timeContext) => {
           };
         }
         
-        // Fall back to current weather with a note
       } catch (error) {
-        // Handle historical API errors
         console.error("Error fetching historical weather data:", error);
       }
     }
 
-    // For current time (within +/- 1 hour window)
     if (Math.abs(diffHours) <= 1) {
       console.log(`Using current weather API for near-current time (${diffHours.toFixed(2)} hours difference)`);
       const weatherResponse = await axios.get(
@@ -229,12 +217,11 @@ export const getWeatherForecast = async (location, timeContext) => {
   } catch (error) {
     console.error("Weather forecast error:", error);
 
-    // More specific error messages
     if (error.response && error.response.status === 401) {
       return {
         error: true,
         message: "API key invalid or expired",
-        icon: "11d", // Thunderstorm icon for API errors
+        icon: "11d", 
       };
     } else if (error.response && error.response.status === 429) {
       return {
@@ -246,7 +233,7 @@ export const getWeatherForecast = async (location, timeContext) => {
       return {
         error: true,
         message: "Location not found",
-        icon: "50d", // Mist icon for location issues
+        icon: "50d", 
       };
     }
 
@@ -258,18 +245,14 @@ export const getWeatherForecast = async (location, timeContext) => {
   }
 };
 
-// Function to clean up location names
 function preprocessLocation(location) {
-  // Remove parentheses and their contents
   let cleaned = location.replace(/\([^)]*\)/g, "").trim();
   
-  // Remove special characters that might cause issues with the API
   cleaned = cleaned.replace(/[^\w\s,.'-]/g, " ").trim();
   
   return cleaned;
 }
 
-// Multi-stage geocoding with fallbacks
 async function getCoordinates(location) {
   try {
     // First attempt: direct geocoding with the full location
@@ -343,7 +326,6 @@ async function getCoordinates(location) {
       }
     }
     
-    // If all attempts failed, throw an error
     throw new Error("Location not found");
   } catch (error) {
     console.error("All geocoding attempts failed:", error.message);
@@ -351,14 +333,12 @@ async function getCoordinates(location) {
   }
 }
 
-// Helper to parse time strings with improved pattern recognition
 function parseTime(timeString) {
   if (!timeString) return new Date();
 
   try {
-    // Initialize date to today
     let date = new Date();
-    date.setSeconds(0, 0); // Reset seconds and milliseconds
+    date.setSeconds(0, 0); 
     
     // Pattern 1: European DD/MM/YYYY
     const europeanDateMatch = timeString.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
@@ -368,7 +348,6 @@ function parseTime(timeString) {
       date = new Date(year, month - 1, parseInt(day));
     }
     
-    // Look for time patterns
     let timeFound = false;
     
     // Pattern 1: 12-hour format (e.g., "9:00 AM", "3 PM")
@@ -388,7 +367,6 @@ function parseTime(timeString) {
       console.log(`Time set to: ${hours}:${minutes} (${period})`);
     }
     
-    // If no time found, default to noon
     if (!timeFound) {
       date.setHours(12, 0);
       console.log("No specific time found, defaulting to noon (12:00)");
@@ -401,26 +379,19 @@ function parseTime(timeString) {
   }
 }
 
-// Update the formatWeatherData function to handle both forecast and historical data
-
 function formatWeatherData(data) {
   try {
     console.log("Raw weather data for formatting:", data);
     
-    // Determine if this is historical data (structure is different)
     const isHistorical = data.dt && !data.pop && (data.rain || data.main);
     
-    // Extract precipitation data from the appropriate source
     let precipitation = 0;
     
     if (data.pop !== undefined) {
-      // Forecast data - pop is probability of precipitation (0-1)
       precipitation = Math.round(data.pop * 100);
       console.log("Forecast precipitation probability:", precipitation + "%");
     } else if (data.rain) {
-      // Historical data or current weather with rain
       const rainAmount = data.rain['1h'] || data.rain['3h'] || 0;
-      // For historical data, convert mm of rain to a percentage value for UI consistency
       precipitation = rainAmount > 0 ? Math.min(100, Math.round(rainAmount * 25)) : 0;
       console.log("Rain amount:", rainAmount + "mm converted to " + precipitation + "% for UI");
     }
@@ -433,7 +404,7 @@ function formatWeatherData(data) {
       description: data.weather[0].description,
       icon: data.weather[0].icon,
       wind: Math.round(data.wind?.speed || 0),
-      precipitation: precipitation, // Always return a number (0-100)
+      precipitation: precipitation, 
       date: new Date(data.dt * 1000),
     };
     

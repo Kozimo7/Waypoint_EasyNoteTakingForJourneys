@@ -7,17 +7,13 @@ import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import interactionPlugin from '@fullcalendar/interaction';
-import { useTheme } from "../../context/ThemeContext"; // Import useTheme hook
-
-// Add custom styles for FullCalendar
+import { useTheme } from "../../context/ThemeContext"; 
 import { useEffect as useEffectOnce } from 'react';
 
 const CalendarPage = () => {
-  const { darkMode } = useTheme(); // Use the theme context
+  const { darkMode } = useTheme(); 
 
-  // Add an effect to apply custom styles to calendar buttons
   useEffectOnce(() => {
-    // Add CSS to handle the button styles
     const style = document.createElement('style');
     style.textContent = `
       /* Style calendar buttons to match primary color */
@@ -145,7 +141,6 @@ const CalendarPage = () => {
     };
   }, []);
   
-  // Reapply styles when dark mode changes
   useEffect(() => {
     const calendarEl = document.querySelector('.fc');
     if (calendarEl) {
@@ -173,7 +168,6 @@ const CalendarPage = () => {
     getAllNotes();
   }, []);
 
-  // Process notes when they are loaded and extract dates
   useEffect(() => {
     if (notes && notes.length > 0) {
       const extractedEvents = extractEventsFromNotes(notes);
@@ -226,16 +220,13 @@ const CalendarPage = () => {
     });
   };
 
-  // Handle clicking on a calendar event
   const handleEventClick = (clickInfo) => {
-    // Extract note ID from event
     const noteId = clickInfo.event.extendedProps.noteId;
     if (noteId) {
       navigate(`/note/${noteId}`);
     }
   };
 
-  // Parse a date from different formats
   const parseDate = (dateString) => {
     if (!dateString) return null;
     
@@ -261,10 +252,9 @@ const CalendarPage = () => {
     }
   };
 
-  // Parse a time string (e.g., "9:00 AM") into a Date object
+  // Parse a time string into a Date object
   const parseTime = (timeString, dateObj = new Date()) => {
     try {
-      // Create a copy of the date object to avoid modifying the original
       const date = new Date(dateObj);
       
       // Match format like "9:00 AM", "3:30 PM", "9:00 am", "3:30 pm"
@@ -286,14 +276,13 @@ const CalendarPage = () => {
         return date;
       }
       
-      return date; // Return the date with default time if parsing fails
+      return date; 
     } catch (e) {
       console.error("Error parsing time:", e);
-      return dateObj; // Return the original date if there's an error
+      return dateObj;
     }
   };
 
-  // Add a function to format time in 12-hour format with uppercase AM/PM
   const formatTimeDisplay = (date) => {
     if (!date) return '';
     
@@ -301,17 +290,14 @@ const CalendarPage = () => {
     const minutes = date.getMinutes();
     const ampm = hours >= 12 ? 'PM' : 'AM';
     
-    // Convert to 12-hour format
     hours = hours % 12;
-    hours = hours ? hours : 12; // the hour '0' should be '12'
+    hours = hours ? hours : 12;
     
-    // Add leading zeros for minutes
     const minutesStr = minutes < 10 ? '0' + minutes : minutes;
     
     return `${hours}:${minutesStr} ${ampm}`;
   };
 
-  // Extract dates from the note content
   const extractDatesFromContent = (content) => {
     if (!content) return [];
     
@@ -331,7 +317,6 @@ const CalendarPage = () => {
     return dates;
   };
 
-  // Extract times from the note content
   const extractTimesFromContent = (content) => {
     if (!content) return [];
     
@@ -344,7 +329,6 @@ const CalendarPage = () => {
     }));
   };
 
-  // Extract locations from the note content
   const extractLocationsFromContent = (content) => {
     if (!content) return [];
     
@@ -357,28 +341,22 @@ const CalendarPage = () => {
     }));
   };
 
-  // Find the closest date to a given position in the content
   const findClosestDate = (position, dates) => {
-    // Find the most recent date before this position
     const previousDates = dates.filter(date => date.position < position);
     if (previousDates.length === 0) return null;
     
-    // Sort by position and get the last one (closest previous date)
     return previousDates.sort((a, b) => b.position - a.position)[0];
   };
 
-  // Creates calendar events from all notes
   const extractEventsFromNotes = (notesArray) => {
     const events = [];
     
     notesArray.forEach(note => {
-      // Extract all dates, times, and locations from the note content
       const extractedDates = extractDatesFromContent(note.content);
       const extractedTimes = extractTimesFromContent(note.content);
       const extractedLocations = extractLocationsFromContent(note.content);
       
       if (extractedDates.length === 0) {
-        // If no dates in note, create a simple point event for today
         events.push({
           title: note.title,
           start: new Date(),
@@ -392,7 +370,6 @@ const CalendarPage = () => {
           }
         });
       } else if (extractedDates.length === 1) {
-        // Single date handling
         if (extractedTimes.length === 0) {
           events.push({
             title: note.title,
@@ -407,27 +384,22 @@ const CalendarPage = () => {
             }
           });
         } else {
-          // Process times for a single date, adding proper durations
           const timedEventsForDate = [];
           
-          // First, find all times for this date and match with nearby locations
           extractedTimes.forEach(time => {
-            // Find the closest location to this time
             let closestLocation = null;
             let minDistance = Infinity;
             
             extractedLocations.forEach(location => {
               const distance = Math.abs(time.position - location.position);
-              if (distance < minDistance && distance < 500) { // Within reasonable distance
+              if (distance < minDistance && distance < 500) { 
                 minDistance = distance;
                 closestLocation = location;
               }
             });
             
-            // Create datetime by combining the date and time
             const eventDate = parseTime(time.value, new Date(extractedDates[0].date));
             
-            // Add to our array of timed events
             timedEventsForDate.push({
               time: time.value,
               date: eventDate,
@@ -437,25 +409,19 @@ const CalendarPage = () => {
             });
           });
           
-          // Sort events chronologically for this date
           timedEventsForDate.sort((a, b) => a.date - b.date);
           
-          // Now process each event and set appropriate end times
           timedEventsForDate.forEach((event, index) => {
             let endTime;
             
             if (index < timedEventsForDate.length - 1) {
-              // For all except the last event, end time is the start of the next event
               endTime = new Date(timedEventsForDate[index + 1].date);
             } else {
-              // For the last event, extend for 2.5 hours or until 11:55 PM, whichever comes first
               endTime = new Date(event.date);
               
-              // Add 2.5 hours
               endTime.setHours(endTime.getHours() + 2);
               endTime.setMinutes(endTime.getMinutes() + 30);
               
-              // Check if we've exceeded 11:55 PM
               const latestTime = new Date(event.date);
               latestTime.setHours(23, 55, 0, 0);
               
@@ -464,11 +430,9 @@ const CalendarPage = () => {
               }
             }
             
-            // Create event with location in title if available
             const locationText = event.location ? ` @ ${event.location}` : '';
             const eventTitle = `${note.title}${locationText}`;
             
-            // Format start and end times for display
             const formattedStartTime = formatTimeDisplay(event.date);
             const formattedEndTime = formatTimeDisplay(endTime);
             
@@ -484,14 +448,13 @@ const CalendarPage = () => {
                 noteId: note._id,
                 description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
                 location: event.location,
-                timeLabel: event.time, // Original time string from content
+                timeLabel: event.time,
                 formattedStartTime: formattedStartTime,
                 formattedEndTime: formattedEndTime
               }
             });
           });
           
-          // Also keep the all-day event for month view
           events.push({
             title: note.title,
             start: extractedDates[0].date,
@@ -506,16 +469,13 @@ const CalendarPage = () => {
           });
         }
       } else {
-        // Multi-day trip handling
-        
-        // First, sort dates chronologically
+
         extractedDates.sort((a, b) => a.date - b.date);
         
-        // Create a span event from first to last date for month view
         events.push({
           title: note.title,
           start: extractedDates[0].date,
-          end: new Date(extractedDates[extractedDates.length - 1].date.getTime() + 24 * 60 * 60 * 1000), // Add 1 day to include last day
+          end: new Date(extractedDates[extractedDates.length - 1].date.getTime() + 24 * 60 * 60 * 1000),
           allDay: true,
           backgroundColor: getColorForNote(note),
           borderColor: getColorForNote(note),
@@ -526,7 +486,6 @@ const CalendarPage = () => {
           }
         });
         
-        // Also add individual date events as points with the same color
         extractedDates.forEach((dateObj, index) => {
           if (index > 0 && index < extractedDates.length - 1) {
             events.push({
@@ -536,7 +495,7 @@ const CalendarPage = () => {
               backgroundColor: getColorForNote(note),
               borderColor: getColorForNote(note),
               textColor: '#ffffff',
-              display: 'none',  // Hidden in month view
+              display: 'none',
               extendedProps: {
                 noteId: note._id,
                 isIntermediateDate: true
@@ -545,17 +504,13 @@ const CalendarPage = () => {
           }
         });
         
-        // For each date, collect and process its time entries
         extractedDates.forEach(dateObj => {
-          // Find times associated with this date (closest to this date marker)
           const timedEventsForDate = [];
           
           extractedTimes.forEach(time => {
-            // Find if this time is closest to the current date
             const closestDate = findClosestDate(time.position, extractedDates);
             if (!closestDate || closestDate.value !== dateObj.value) return;
             
-            // Find the closest location to this time
             let closestLocation = null;
             let minDistance = Infinity;
             
@@ -567,10 +522,8 @@ const CalendarPage = () => {
               }
             });
             
-            // Create datetime by combining the date and time
             const eventDate = parseTime(time.value, new Date(dateObj.date));
             
-            // Add to our array of timed events for this date
             timedEventsForDate.push({
               time: time.value,
               date: eventDate,
@@ -580,25 +533,19 @@ const CalendarPage = () => {
             });
           });
           
-          // Sort events chronologically for this date
           timedEventsForDate.sort((a, b) => a.date - b.date);
           
-          // Now process each event and set appropriate end times
           timedEventsForDate.forEach((event, index) => {
             let endTime;
             
             if (index < timedEventsForDate.length - 1) {
-              // For all except the last event, end time is the start of the next event
               endTime = new Date(timedEventsForDate[index + 1].date);
             } else {
-              // For the last event, extend for 2.5 hours or until 11:55 PM, whichever comes first
               endTime = new Date(event.date);
               
-              // Add 2.5 hours
               endTime.setHours(endTime.getHours() + 2);
               endTime.setMinutes(endTime.getMinutes() + 30);
               
-              // Check if we've exceeded 11:55 PM
               const latestTime = new Date(event.date);
               latestTime.setHours(23, 55, 0, 0);
               
@@ -607,11 +554,9 @@ const CalendarPage = () => {
               }
             }
             
-            // Create event with location in title if available
             const locationText = event.location ? ` @ ${event.location}` : '';
             const eventTitle = `${note.title}${locationText}`;
             
-            // Format start and end times for display
             const formattedStartTime = formatTimeDisplay(event.date);
             const formattedEndTime = formatTimeDisplay(endTime);
             
@@ -627,7 +572,7 @@ const CalendarPage = () => {
                 noteId: note._id,
                 description: note.content.substring(0, 100) + (note.content.length > 100 ? '...' : ''),
                 location: event.location,
-                timeLabel: event.time, // Original time string from content
+                timeLabel: event.time, 
                 formattedStartTime: formattedStartTime,
                 formattedEndTime: formattedEndTime
               }
@@ -657,12 +602,10 @@ const CalendarPage = () => {
       '#F43F5E', // Rose
     ];
     
-    // Use the note's colorIndex if available, otherwise calculate one
     if (typeof note.colorIndex === 'number') {
       return colors[note.colorIndex % colors.length];
     }
     
-    // Calculate a simple hash from the note ID
     let hash = 0;
     const id = note._id || note.title;
     for (let i = 0; i < id.length; i++) {
@@ -702,7 +645,6 @@ const CalendarPage = () => {
                 weekNumberCalculation="ISO" 
                 weekNumberFormat={{ week: 'narrow' }} 
                 eventContent={(eventInfo) => {
-                  // For intermediate dates (middle days of a trip), make element invisible
                   if (eventInfo.event.extendedProps.isIntermediateDate) {
                     return {
                       html: `<div style="display:none;"></div>`
@@ -739,7 +681,7 @@ const CalendarPage = () => {
                     }
                     
                     // For month view main events, show only the note title without any location information
-                    const noteTitle = title.split(' @')[0]; // Remove location part if present
+                    const noteTitle = title.split(' @')[0]; 
                     
                     return {
                       html: `
@@ -749,7 +691,6 @@ const CalendarPage = () => {
                       `
                     };
                   }
-                  // Default rendering for any other cases
                   else {
                     return {
                       html: `
@@ -761,14 +702,11 @@ const CalendarPage = () => {
                   }
                 }}
                 eventDidMount={(info) => {
-                  // Add tooltips
                   if (info.event.extendedProps.description) {
                     info.el.title = info.event.extendedProps.description;
                   }
-                  // Add pointer cursor on hover
                   info.el.style.cursor = 'pointer';
                   
-                  // Apply dark mode styles to event elements
                   if (darkMode) {
                     info.el.classList.add('dark-mode-event');
                   }
@@ -777,18 +715,14 @@ const CalendarPage = () => {
                 expandRows={true}
                 stickyHeaderDates={true}
                 themeSystem="standard"
-                // Add dark mode class to the calendar
                 className={`custom-calendar ${darkMode ? 'dark-calendar' : ''}`}
-                // Style the active button (current view)
                 viewClassNames="active-view"
-                // Add button styles
                 buttonText={{
                   today: 'Today',
                   month: 'Month',
                   week: 'Week',
                   day: 'Day'
                 }}
-                // Make sure we use themed styling consistently
                 bootstrapFontAwesome={false}
               />
             </div>

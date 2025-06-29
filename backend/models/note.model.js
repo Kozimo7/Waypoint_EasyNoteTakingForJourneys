@@ -45,13 +45,10 @@ const noteSchema = new Schema({
     default: Date.now,
   }
 }, {
-  // Disable automatic timestamp handling by mongoose
   timestamps: false
 });
 
-// Modify pre-save middleware to only update updatedOn when document is modified
 noteSchema.pre('save', function(next) {
-  // Only update updatedOn if specific document fields are modified
   if (this.isModified('title') || this.isModified('content') || 
       this.isModified('tags')) {
     this.updatedOn = Date.now();

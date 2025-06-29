@@ -9,29 +9,24 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
-  // Scroll to bottom whenever messages change
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
 
-  // Focus on input field when component mounts
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  // Load stored conversations when component mounts or noteId changes
   useEffect(() => {
     try {
       const savedMessages = loadConversationFromStorage(noteId);
       if (savedMessages && savedMessages.length > 0) {
-        // Transform the messages to match your UI format
         const formattedMessages = savedMessages.map(msg => ({
           text: msg.content,
           sender: msg.role === 'user' ? 'user' : 'ai'
         }));
         setMessages(formattedMessages);
       } else {
-        // Clear messages when switching to a note with no history
         setMessages([]);
       }
     } catch (error) {
@@ -51,30 +46,23 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
     e.preventDefault();
     if (!input.trim()) return;
 
-    // Add user message to chat
     const userMessage = { text: input, sender: "user" };
     setMessages((prev) => [...prev, userMessage]);
     
-    // Clear input
     setInput("");
     
-    // Show loading state
     setIsLoading(true);
     
     try {
-      // Send message to API and get response - pass the noteId
       const response = await sendMessage(input, noteId);
       
-      // Add AI response to chat
       const aiMessage = { text: response, sender: "ai" };
       setMessages((prev) => [...prev, aiMessage]);
     } catch (error) {
       console.error("Chat error details:", error);
       
-      // Create a more descriptive error message
       let errorMessage = "Sorry, I couldn't process your request. Please try again.";
       
-      // Extract more specific error details if available
       if (error.response && error.response.data) {
         if (error.response.data.error) {
           errorMessage = `Error: ${error.response.data.error.message || error.response.data.error}`;
@@ -83,7 +71,6 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
         errorMessage = `Error: ${error.message}`;
       }
       
-      // Add error message to chat
       setMessages((prev) => [...prev, { 
         text: errorMessage, 
         sender: "ai", 
@@ -116,7 +103,6 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
   const handleExportAllToNote = () => {
     if (messages.length === 0) return;
     
-    // Collect all AI responses
     const aiResponses = messages
       .filter(msg => msg.sender === 'ai' && !msg.isError)
       .map(msg => msg.text)
@@ -183,7 +169,7 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
                   <div className="whitespace-pre-wrap relative pb-6">
                     {msg.text}
                     
-                    {/* Export button - only for AI messages that aren't errors */}
+                    {/* Export button */}
                     {msg.sender === 'ai' && !msg.isError && (
                       <button 
                         onClick={() => handleExportResponse(msg.text)}

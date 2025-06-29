@@ -5,16 +5,15 @@ const GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1/models/gemi
 
 const conversationHistories = {};
 
-// Get the conversation history for a specific note
+// Conversation history for a specific note
 const getConversationHistory = (noteId = 'global') => {
-  // If no history exists for this note, initialize it
   if (!conversationHistories[noteId]) {
     conversationHistories[noteId] = initializeConversation();
   }
   return conversationHistories[noteId];
 };
 
-// Initialize with system message to set context for the AI
+// Set context for the AI
 const initializeConversation = () => {
   return [
     {
@@ -74,10 +73,8 @@ const initializeConversation = () => {
   ];
 };
 
-// Initialize the global conversation
 conversationHistories['global'] = initializeConversation();
 
-// Validate API key configuration
 if (!API_KEY) {
   console.error("Gemini API key is not configured. Please set VITE_GEMINI_API_KEY in your .env file.");
 }
@@ -85,25 +82,20 @@ if (!API_KEY) {
 // Send message to the Gemini API
 export const sendMessage = async (message, noteId = 'global') => {
   try {
-    // Check if API key is configured
     if (!API_KEY) {
       throw new Error("Gemini API key is not configured. Please set up your API key in the .env file.");
     }
 
-    // Get the conversation history for this note
     const conversationHistory = getConversationHistory(noteId);
     
-    // Add user message to history
     const userMessage = { 
       role: "user", 
       parts: [{ text: message }]
     };
     conversationHistory.push(userMessage);
     
-    // Create a copy of conversation history for the API request
     const recentConversation = [...conversationHistory];
     
-    // Create the request payload according to Gemini API docs
     const requestPayload = {
       contents: recentConversation,
       generationConfig: {
@@ -165,12 +157,10 @@ export const sendMessage = async (message, noteId = 'global') => {
   } catch (error) {
     console.error("Error communicating with Gemini API:", error);
     
-    // Log detailed error information
     if (error.response) {
       console.error("Error response data:", error.response.data);
       console.error("Error response status:", error.response.status);
       
-      // Extract the error message for better user feedback
       let errorMessage = "Failed to communicate with AI service.";
       if (error.response.data && error.response.data.error) {
         errorMessage = error.response.data.error.message || errorMessage;
@@ -194,7 +184,7 @@ export const loadConversationFromStorage = (noteId = 'global') => {
     if (savedConversation) {
       conversationHistories[noteId] = JSON.parse(savedConversation);
       return conversationHistories[noteId]
-        .slice(2) // Skip the initial system prompt and response
+        .slice(2) 
         .map(msg => ({
           content: msg.parts[0].text,
           role: msg.role
@@ -227,7 +217,7 @@ export const clearChatHistory = (noteId = 'global') => {
 export const exportConversation = (noteId = 'global') => {
   const history = conversationHistories[noteId] || [];
   const conversationText = history
-    .slice(2) // Skip the initial system prompt and response
+    .slice(2) 
     .map(msg => `${msg.role === 'user' ? 'You' : 'Assistant'}: ${msg.parts[0].text}`)
     .join('\n\n');
   

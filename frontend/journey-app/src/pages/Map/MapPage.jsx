@@ -5,7 +5,7 @@ import MapView from "../../components/SidePanel/Map/MapView";
 import Toast from "../../components/ToastMessage/Toast";
 import axiosInstance from "../../utils/axiosInstance";
 import { extractLocationMentions } from "../../components/SidePanel/Map/MapView";
-import LocationModal from "../../components/Modals/LocationModal"; // Add this import
+import LocationModal from "../../components/Modals/LocationModal"; 
 
 const MapPage = () => {
   const navigate = useNavigate();
@@ -18,7 +18,6 @@ const MapPage = () => {
     message: "",
     type: "info",
   });
-  // Add these state variables for the location modal
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedLocation, setSelectedLocation] = useState(null);
   const mapViewRef = useRef(null);
@@ -36,10 +35,8 @@ const MapPage = () => {
 
   const processNotesLocations = () => {
     const processedNotes = notes.map(note => {
-      // Extract locations from each note's content
       const extractedLocations = extractLocationMentions(note.content);
       
-      // Return enhanced note object with extracted locations
       return {
         ...note,
         locations: extractedLocations.map(loc => ({
@@ -49,7 +46,6 @@ const MapPage = () => {
       };
     });
     
-    // Filter notes that have locations
     const notesWithValidLocations = processedNotes.filter(note => 
       note.locations && note.locations.length > 0
     );
@@ -106,7 +102,6 @@ const MapPage = () => {
     navigate(`/note/${noteId}`);
   };
 
-  // Add this handler function for location clicks
   const handleLocationClick = (location) => {
     setSelectedLocation(location);
     setShowLocationModal(true);
@@ -135,7 +130,7 @@ const MapPage = () => {
               onNoteClick={handleNoteClick}
               showCustomMarkers={true}
               hideLocationsList={true}
-              onLocationClick={handleLocationClick} // Add this prop
+              onLocationClick={handleLocationClick} 
             />
           </div>
           

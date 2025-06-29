@@ -22,12 +22,10 @@ const Home = () => {
   const [isSearch, setIsSearch] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortType, setSortType] = useState(() => {
-    // Get sort preference from localStorage or use default
     return localStorage.getItem('noteSortPreference') || 'date-newest';
   });
   const navigate = useNavigate();
   
-  // State for delete confirmation modal
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [noteToDelete, setNoteToDelete] = useState(null);
 
@@ -71,13 +69,11 @@ const Home = () => {
       const response = await axiosInstance.get("/get-all-notes");
 
       if (response.data && response.data.notes) {
-        // Initialize notes with color information
         const notesWithColors = response.data.notes.map(note => ({
           ...note,
-          colorIndex: note.colorIndex || 0 // Use existing color or default to 0
+          colorIndex: note.colorIndex || 0 
         }));
         
-        // Apply current sort before setting state
         const sortedNotes = sortNotes(notesWithColors, sortType);
         setAllNotes(sortedNotes);
       }
@@ -123,7 +119,6 @@ const Home = () => {
   const updateNoteColor = async (noteData, colorIndex) => {
     const noteId = noteData._id;
     try {
-      // First update locally for immediate UI feedback
       const updatedNotes = allNotes.map(note => {
         if (note._id === noteId) {
           return { ...note, colorIndex };
@@ -132,9 +127,6 @@ const Home = () => {
       });
       setAllNotes(updatedNotes);
       
-      // Then update on the server
-      // This assumes you'll add a colorIndex field to your note schema
-      // and create a backend endpoint to handle this update
       await axiosInstance.put(`/edit-note/${noteId}`, {
         colorIndex,
         title: noteData.title,
@@ -144,7 +136,6 @@ const Home = () => {
       });
     } catch (error) {
       console.log("Failed to update note color:", error);
-      // Revert to original state if there's an error
       getAllNotes();
     }
   };
@@ -168,13 +159,11 @@ const Home = () => {
 
       if (response.data && response.data.notes) {
         setIsSearch(true);
-        // Maintain color information
         const notesWithColors = response.data.notes.map(note => ({
           ...note,
           colorIndex: note.colorIndex || 0
         }));
         
-        // Apply current sort before setting state
         const sortedNotes = sortNotes(notesWithColors, sortType);
         setAllNotes(sortedNotes);
       }
@@ -221,19 +210,15 @@ const Home = () => {
     onSearchNotes(tag);
   };
 
-  // Update the date sorting in sortNotes function
-
 const sortNotes = (notes, type) => {
   if (!notes) return [];
   
   const sortedNotes = [...notes];
   
-  // First, sort based on the selected criteria
   let sortedByType;
   switch (type) {
     case 'date-newest':
       sortedByType = sortedNotes.sort((a, b) => {
-        // Use updatedOn for date comparison, fallback to createdOn if not available
         const dateA = new Date(a.updatedOn || a.createdOn);
         const dateB = new Date(b.updatedOn || b.createdOn);
         return dateB - dateA;
@@ -241,7 +226,6 @@ const sortNotes = (notes, type) => {
       break;
     case 'date-oldest':
       sortedByType = sortedNotes.sort((a, b) => {
-        // Use updatedOn for date comparison, fallback to createdOn if not available
         const dateA = new Date(a.updatedOn || a.createdOn);
         const dateB = new Date(b.updatedOn || b.createdOn);
         return dateA - dateB;
@@ -257,7 +241,6 @@ const sortNotes = (notes, type) => {
       sortedByType = sortedNotes;
   }
   
-  // Then, ensure pinned notes are always at the top
   const pinnedNotes = sortedByType.filter(note => note.isPinned);
   const unpinnedNotes = sortedByType.filter(note => !note.isPinned);
   
@@ -267,7 +250,6 @@ const sortNotes = (notes, type) => {
   const handleSortChange = (newSortType) => {
     setSortType(newSortType);
     
-    // Apply sorting to current notes
     const sorted = sortNotes(allNotes, newSortType);
     setAllNotes(sorted);
     
@@ -309,7 +291,7 @@ const sortNotes = (notes, type) => {
         handleClearSearch={handleClearSearch}
         searchValue={searchTerm} 
         onSortChange={handleSortChange}
-        currentSortType={sortType} // Pass the current sort type
+        currentSortType={sortType}
       />
 
       <div className="container mx-auto px-4">
@@ -325,8 +307,8 @@ const sortNotes = (notes, type) => {
                 tags={item.tags || []}
                 isPinned={item.isPinned}
                 colorIndex={item.colorIndex || 0}
-                attachments={item.attachments || []} // Pass attachments array
-                events={getEventsForNote(item._id)} // Add this line to pass events
+                attachments={item.attachments || []} 
+                events={getEventsForNote(item._id)}
                 onEdit={() => handleEdit(item)}
                 onDelete={() => handleDeleteClick(item)}
                 onPinNote={() => updateIsPinned(item)}

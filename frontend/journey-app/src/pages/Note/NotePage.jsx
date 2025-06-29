@@ -94,11 +94,10 @@ const NotePage = () => {
   const [selectedAttachment, setSelectedAttachment] = useState(null);
   const fileInputRef = useRef(null);
 
-  // New state variables for pending attachments and deletions
+  // State variables for pending attachments and deletions
   const [pendingAttachments, setPendingAttachments] = useState([]);
   const [pendingAttachmentDeletes, setPendingAttachmentDeletes] = useState([]);
 
-  // Add this state to track custom close handlers
   const [modalCloseHandler, setModalCloseHandler] = useState(
     () => () => setShowAttachmentModal(false)
   );
@@ -122,7 +121,6 @@ const NotePage = () => {
       const newSplitPosition =
         ((e.clientX - containerRect.left) / containerRect.width) * 100;
 
-      // Limit the split position between 40% and 60%
       if (newSplitPosition >= 40 && newSplitPosition <= 60) {
         setSplitPosition(newSplitPosition);
       }
@@ -143,14 +141,12 @@ const NotePage = () => {
     };
   }, [isDragging]);
 
-  // Force preview content to re-render when route information changes
   useEffect(() => {
     if (mapViewRef.current?.getRouteInformation()) {
       setPreviewKey((prevKey) => prevKey + 1);
     }
   }, []);
 
-  // Load Google Maps script
   const loadGoogleMapsScript = () => {
     if (!window.google) {
       const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API;
@@ -204,11 +200,9 @@ const NotePage = () => {
         setColorIndex(note.colorIndex || 0);
         setAttachments(note.attachments || []);
 
-        // Reset pending states since we're refreshing the note
         setPendingAttachments([]);
         setPendingAttachmentDeletes([]);
 
-        // Set initial values for change detection
         setInitialTitle(note.title);
         setInitialContent(note.content);
         setInitialTags(note.tags || []);
@@ -257,7 +251,6 @@ const NotePage = () => {
       return;
     }
 
-    // Check for attachment changes, even if no content changed
     const hasAttachmentChanges =
       pendingAttachments.length > 0 ||
       pendingAttachmentDeletes.length > 0 ||
@@ -271,7 +264,6 @@ const NotePage = () => {
         isPinned !== initialIsPinned ||
         colorIndex !== initialColorIndex;
 
-      // Only continue if there are content changes OR attachment changes
       if (!hasContentChanged && !hasAttachmentChanges) {
         showToastMessage("No changes to save.", "info");
         return;
@@ -294,7 +286,6 @@ const NotePage = () => {
       let response;
 
       // If only attachment changes and no content changes, consider a special case
-      // where we don't need to hit the edit-note endpoint (optional optimization)
       const onlyAttachmentChanges =
         isEditMode &&
         hasAttachmentChanges &&
@@ -305,14 +296,10 @@ const NotePage = () => {
         colorIndex === initialColorIndex;
 
       if (isEditMode && !onlyAttachmentChanges) {
-        // Regular content edit that might also include attachment changes
         response = await axiosInstance.put(`/edit-note/${id}`, noteData);
       } else if (isEditMode && onlyAttachmentChanges) {
-        // We're only updating attachments, so we can skip calling the edit-note endpoint
-        // Just create a placeholder response to continue with attachment processing
         response = { data: { error: false, note: { _id: id } } };
       } else {
-        // New note
         response = await axiosInstance.post("/add-note", noteData);
         if (response.data && !response.data.error) {
           noteId = response.data.note._id;
@@ -320,7 +307,6 @@ const NotePage = () => {
       }
 
       if (response.data && !response.data.error) {
-        // Handle pending attachment uploads
         if (pendingAttachments.length > 0) {
           setIsUploading(true);
           const formData = new FormData();
@@ -357,7 +343,6 @@ const NotePage = () => {
           }
         }
 
-        // Handle pending attachment deletions
         if (pendingAttachmentDeletes.length > 0) {
           const deletePromises = pendingAttachmentDeletes.map((fileId) =>
             axiosInstance
@@ -371,7 +356,6 @@ const NotePage = () => {
           setPendingAttachmentDeletes([]);
         }
 
-        // Determine appropriate message based on what changed
         let message;
         let type;
 
@@ -395,14 +379,11 @@ const NotePage = () => {
         setInitialIsPinned(isPinned);
         setInitialColorIndex(colorIndex);
 
-        // For new notes, navigate to edit mode
         if (!isEditMode) {
           navigate(`/note/${noteId}`, { replace: true });
         } else if (hasAttachmentChanges) {
-          // If there were attachment changes, refresh the note to get updated attachment data
           fetchNoteDetails();
         } else {
-          // If just content changes, update initialAttachments to current attachments
           setInitialAttachments([...attachments]);
         }
       }
@@ -442,44 +423,37 @@ const NotePage = () => {
         prev.filter((att) => att.id !== attachmentId)
       );
 
-      // Show toast for pending attachment removal
       showToastMessage("Pending attachment removed", "delete");
     } else {
-      // Only add to pendingAttachmentDeletes, don't filter from attachments array
       if (!pendingAttachmentDeletes.includes(attachmentId)) {
         setPendingAttachmentDeletes((prev) => [...prev, attachmentId]);
         
-        // Show toast for existing attachment deletion
         showToastMessage("Attachment marked for deletion", "delete");
       }
     }
   };
 
   const handleViewAttachment = (attachment) => {
-    // For already uploaded attachments, proceed as normal
     if (!attachment.isLocal) {
       setSelectedAttachment(attachment);
       setShowAttachmentModal(true);
       return;
     }
 
-    // For pending attachments, create a temporary URL
     const file = attachment.file;
     const temporaryUrl = URL.createObjectURL(file);
 
     setSelectedAttachment({
       ...attachment,
-      fileUrl: temporaryUrl, // Add a direct URL for the modal to use
+      fileUrl: temporaryUrl, 
     });
     setShowAttachmentModal(true);
 
-    // Clean up the temporary URL when the modal closes
     const handleModalClose = () => {
       URL.revokeObjectURL(temporaryUrl);
       setShowAttachmentModal(false);
     };
 
-    // Override the normal close handler
     setModalCloseHandler(handleModalClose);
   };
 
@@ -490,7 +464,6 @@ const NotePage = () => {
     const cursorPos = e.target.selectionStart;
     setCursorPosition(cursorPos);
 
-    // Check if cursor is at the beginning of line or right after certain characters
     const prevChar = cursorPos > 0 ? newContent[cursorPos - 1] : "";
     
     // Special case for newline - clear all suggestions
@@ -517,7 +490,7 @@ const NotePage = () => {
     // Check if the character immediately before cursor is a trigger character
     if (prevChar === "@") {
       calculateCursorPosition(newContent, cursorPos - 1);
-      fetchLocationSuggestions(""); // Initialize with empty string to show all suggestions
+      fetchLocationSuggestions(""); 
       setShowLocationSuggestions(true);
       setSuggestionType("location");
       setShowDatePicker(false);
@@ -579,7 +552,7 @@ const NotePage = () => {
       
       // Check if we're between the opening and closing brackets
       if (textFromSymbolToCursor.includes("{") && !textFromSymbolToCursor.includes("}")) {
-        return; // We're inside a tag definition, don't trigger suggestions
+        return; 
       }
       
       // Check if we're after a complete tag
@@ -601,10 +574,6 @@ const NotePage = () => {
       }
     }
 
-    // Similar handling for other triggers if needed
-    // ...
-
-    // If none of the above conditions match, hide all suggestions
     setShowLocationSuggestions(false);
     setSuggestionType(null);
     setShowDatePicker(false);
@@ -808,7 +777,6 @@ const NotePage = () => {
 
         const absoluteDollarPosition = currentLineStart + dollarIndex;
 
-        // Just use the description directly, removing the (pending) part if present
         const fileValue = suggestion.description.split(" (pending)")[0];
 
         const beforeText = content.substring(0, absoluteDollarPosition);
@@ -895,7 +863,7 @@ const NotePage = () => {
 
       // Handle direct URLs (http:// or https://)
       if (match[6]) {
-        const url = match[6]; // This is the captured URL with http(s)://
+        const url = match[6]; 
         parts.push(
           <a
             key={`url-${match.index}`}
@@ -911,7 +879,7 @@ const NotePage = () => {
       }
       // Handle www. URLs 
       else if (match[7]) {
-        const wwwUrl = match[7]; // This is the captured URL starting with www.
+        const wwwUrl = match[7]; 
         parts.push(
           <a
             key={`url-${match.index}`}
@@ -925,11 +893,9 @@ const NotePage = () => {
           </a>
         );
       }
-      // Handle file references
       else if (matchedText.startsWith("$file")) {
-        const fileValue = match[5]; // Fifth capture group
+        const fileValue = match[5]; 
 
-        // Find the referenced file
         const referencedAttachment = [
           ...attachments,
           ...pendingAttachments,

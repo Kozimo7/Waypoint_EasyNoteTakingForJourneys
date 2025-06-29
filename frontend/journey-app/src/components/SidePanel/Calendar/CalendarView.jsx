@@ -8,8 +8,8 @@ import {
   MdAttachFile,
   MdImage,
   MdPictureAsPdf,
-  MdOutlineEventNote, // Added for event icon
-  MdOutlineAdd, // Added for add button
+  MdOutlineEventNote, 
+  MdOutlineAdd, 
 } from "react-icons/md";
 import { isWithinBusinessHours } from "../../../utils/timeUtils";
 import { parseICSFile, formatEventDate, formatEventTime, parseEventDescription } from "../../../utils/calendarInvite";
@@ -36,17 +36,14 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
   
   const modalRef = useRef(null);
 
-  // Fetch weather data when the modal opens
   useEffect(() => {
     if (isOpen && dateInfo && dateInfo.times && dateInfo.times.length > 0 && 
         dateInfo.locations && dateInfo.locations.length > 0) {
       
-      // Use existing data from fullWeatherResults first before fetching
       fetchModalWeatherData();
     }
   }, [isOpen, dateInfo, fullWeatherResults]);
 
-  // Function to fetch or reuse weather data
   const fetchModalWeatherData = async () => {
     setIsLoadingWeather(true);
     
@@ -60,23 +57,18 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
       return;
     }
     
-    // Create result object to store weather data
     const weatherResults = {};
     
-    // First check if we can find matches in fullWeatherResults
     if (fullWeatherResults && fullWeatherResults.length > 0) {
       times.forEach((time) => {
-        // Try to find this time in fullWeatherResults
         for (const result of fullWeatherResults) {
-          // Check if this result is for the current time
           if (result.time === time) {
-            // Check if the location is one we're interested in
             if (locations.includes(result.location.name)) {
               weatherResults[time] = {
                 weather: result.weather,
                 location: result.location.name
               };
-              break; // Found a match, no need to continue searching
+              break; 
             }
           }
         }
@@ -87,14 +79,12 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
     setIsLoadingWeather(false);
   };
 
-  // Handle outside click
   const handleOutsideClick = (e) => {
     if (modalRef.current && !modalRef.current.contains(e.target)) {
       onClose();
     }
   };
   
-  // Add/remove event listener
   useEffect(() => {
     if (isOpen) {
       document.addEventListener("mousedown", handleOutsideClick);
@@ -108,10 +98,9 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
   
   const formatDate = (dateStr) => {
     try {
-      // Handle common date formats
       let date;
 
-      // First check if it's in DD/MM/YYYY format
+      // Check if it's in DD/MM/YYYY format
       if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dateStr)) {
         const parts = dateStr.split("/");
         // Always interpret as DD/MM/YYYY
@@ -121,11 +110,9 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
 
         date = new Date(year, month, day);
       } else {
-        // For other formats, try standard parsing
         date = new Date(dateStr);
       }
 
-      // If we have a valid date, format it
       if (!isNaN(date.getTime())) {
         return date.toLocaleDateString(undefined, {
           weekday: "long",
@@ -135,7 +122,6 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
         });
       }
 
-      // If all parsing attempts fail, return the original string
       return dateStr;
     } catch (err) {
       console.error("Error formatting date:", err);
@@ -169,7 +155,6 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </h3>
               <ul className="space-y-3 pl-2">
                 {dateInfo.times.map((time, idx) => {
-                  // Check if time is within business hours
                   const isOpen = isWithinBusinessHours(time);
                   
                   return (
@@ -318,7 +303,6 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </h3>
               <ul className="space-y-1 pl-6">
                 {dateInfo.files.map((file, idx) => {
-                  // Determine file type icon
                   let FileIcon = MdAttachFile;
                   if (file.toLowerCase().endsWith('.jpg') || 
                       file.toLowerCase().endsWith('.jpeg') || 
@@ -353,10 +337,8 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
               </h3>
               <div className="max-h-60 overflow-y-auto pr-2">
                 {dateInfo.contexts.map((context, idx) => {
-                  // Process context to colorize location, time, and file mentions
                   let processedContext = context;
                   
-                  // Highlight locations in blue
                   dateInfo.locations && dateInfo.locations.forEach(location => {
                     if (processedContext.includes(location)) {
                       processedContext = processedContext.replace(
@@ -366,7 +348,6 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
                     }
                   });
                   
-                  // Highlight times in red
                   dateInfo.times && dateInfo.times.forEach(time => {
                     if (processedContext.includes(time)) {
                       processedContext = processedContext.replace(
@@ -376,7 +357,6 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
                     }
                   });
                   
-                  // Highlight files in purple
                   dateInfo.files && dateInfo.files.forEach(file => {
                     if (processedContext.includes(file)) {
                       processedContext = processedContext.replace(
@@ -422,10 +402,8 @@ const CalendarModal = ({ isOpen, onClose, dateInfo, fullWeatherResults = []}) =>
 };
 
 const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
-  // Add a dependency on noteId for the localStorage key
   const eventsStorageKey = `importedCalendarEvents_${noteId || 'global'}`;
   
-  // You can log it to verify it's working
   useEffect(() => {
     if (fullWeatherResults.length > 0) {
       console.log("Full weather results received in CalendarView:", fullWeatherResults);
@@ -441,18 +419,14 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const fileInputRef = useRef(null);
 
-  // Load events from localStorage with the note-specific key
   useEffect(() => {
     const savedEvents = localStorage.getItem(eventsStorageKey);
     if (savedEvents) {
       try {
-        // Parse the saved events
         const parsedEvents = JSON.parse(savedEvents);
         
-        // Convert date strings back to Date objects
         const eventsWithDates = parsedEvents.map(event => ({
           ...event,
-          // Convert string dates back to Date objects
           start: event.start ? new Date(event.start) : null,
           end: event.end ? new Date(event.end) : null
         }));
@@ -465,12 +439,10 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
     }
   }, [eventsStorageKey]);
 
-  // Save events to localStorage with the note-specific key
   useEffect(() => {
     if (importedEvents.length > 0) {
       localStorage.setItem(eventsStorageKey, JSON.stringify(importedEvents));
     } else {
-      // Clean up empty lists
       localStorage.removeItem(eventsStorageKey);
     }
   }, [importedEvents, eventsStorageKey]);
@@ -486,7 +458,6 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
     setDateEntries(extractedDateInfo);
   }, [content]);
 
-  // Handle file upload and parsing
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -508,7 +479,6 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
 
       const newEvent = {
         ...eventData,
-        // Ensure these are Date objects
         start: eventData.start instanceof Date ? eventData.start : new Date(eventData.start),
         end: eventData.end instanceof Date ? eventData.end : new Date(eventData.end),
         id: `imported-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -530,14 +500,12 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
     }
   };
 
-  // Enhanced delete event handler
   const handleDeleteEvent = (eventId) => {
     console.log("Deleting event:", eventId);
     setImportedEvents((prev) => prev.filter((event) => event.id !== eventId));
     setShowImportModal(false);
   };
 
-  // Handle modal closing with potential event deletion
   const handleModalClose = (eventIdToDelete) => {
     if (eventIdToDelete) {
       handleDeleteEvent(eventIdToDelete);
@@ -700,12 +668,10 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
   return importedEvents.filter(event => {
     if (!event.start) return false;
     
-    // Create date objects in the local timezone, ignoring time component
     const startDate = new Date(event.start);
     const endDate = new Date(event.end);
     const currentDate = new Date(year, month, day);
     
-    // Normalize all dates to start of day in local timezone to avoid time shifts
     const normalizeDate = (date) => {
       return new Date(
         date.getFullYear(),
@@ -718,7 +684,6 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
     const normalizedEnd = normalizeDate(endDate);
     const normalizedCurrent = normalizeDate(currentDate);
     
-    // Check if the normalized current date falls within the normalized event range
     return normalizedCurrent >= normalizedStart && normalizedCurrent <= normalizedEnd;
   });
 };
@@ -912,10 +877,8 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
   const EventDetailsModal = ({ isOpen, onClose, event }) => {
     const modalRef = useRef(null);
     
-    // Initialize state with empty object to avoid null reference errors
     const [parsedDetails, setParsedDetails] = useState({});
     
-    // Parse event details when event changes
     useEffect(() => {
       if (event && event.description) {
         const details = parseEventDescription(event.description);
@@ -941,10 +904,8 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
       };
     }, [isOpen, event]);
 
-    // Return null after the hook declarations
     if (!isOpen || !event) return null;
 
-    // Format dates safely
     const formatSafeDate = (dateObj) => {
       if (!dateObj || typeof dateObj.getDate !== 'function') {
         return 'N/A';
@@ -952,7 +913,6 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
       return formatEventDate(dateObj);
     };
 
-    // Format times safely
     const formatSafeTime = (dateObj) => {
       if (!dateObj || typeof dateObj.getHours !== 'function') {
         return 'N/A';
@@ -1234,11 +1194,10 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
   );
 };
 
-// Add a default prop for noteId
 CalendarView.defaultProps = {
   content: "",
   fullWeatherResults: [],
-  noteId: "global" // Default to global if no note ID is provided
+  noteId: "global"
 };
 
 export default CalendarView;

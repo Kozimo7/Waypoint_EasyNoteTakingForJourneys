@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { IoClose } from 'react-icons/io5';
-import { BASE_URL } from '../../utils/constants'; // Assuming you have BASE_URL defined
+import { BASE_URL } from '../../utils/constants';
 
 const AttachmentViewerModal = ({ isOpen, onClose, attachment }) => {
   const [fileUrl, setFileUrl] = useState(null);
@@ -12,14 +12,12 @@ const AttachmentViewerModal = ({ isOpen, onClose, attachment }) => {
     if (isOpen && attachment) {
       setIsLoading(true);
       setError(null);
-      setFileUrl(null); // Reset previous file
+      setFileUrl(null); 
 
       if (attachment.fileUrl) {
-        // This is a pending local attachment with a direct URL
         setFileUrl(attachment.fileUrl);
         setIsLoading(false);
       } else if (attachment.fileId) {
-        // This is an existing attachment in the database
         const url = `${BASE_URL}/files/${attachment.fileId}`;
         setFileUrl(url);
         setIsLoading(false);
@@ -28,14 +26,12 @@ const AttachmentViewerModal = ({ isOpen, onClose, attachment }) => {
         setIsLoading(false);
       }
 
-      // Cleanup function for blob URL remains the same
       return () => {
         if (fileUrl && fileUrl.startsWith('blob:')) {
           URL.revokeObjectURL(fileUrl);
         }
       };
     } else {
-      // Reset state when closed or no attachment
       setFileUrl(null);
       setIsLoading(false);
       setError(null);

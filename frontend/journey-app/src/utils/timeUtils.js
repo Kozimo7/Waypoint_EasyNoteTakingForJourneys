@@ -1,8 +1,8 @@
 export const isWithinBusinessHours = (timeString) => {
     try {
-      // Extract hours and minutes from format like "9:00 AM" or "6:30 PM"
+      // Extract hours and minutes from AM/PM format 
       const match = timeString.match(/(\d+):(\d+)\s*(AM|PM)/i);
-      if (!match) return true; // If format doesn't match, default to open
+      if (!match) return true; 
       
       let hours = parseInt(match[1]);
       const minutes = parseInt(match[2]);
@@ -15,11 +15,9 @@ export const isWithinBusinessHours = (timeString) => {
         hours = 0;
       }
       
-      // Create a Date object for comparison (date part doesn't matter)
       const timeToCheck = new Date();
       timeToCheck.setHours(hours, minutes, 0, 0);
       
-      // Create Date objects for 8:00 AM and 9:00 PM
       const openTime = new Date();
       openTime.setHours(8, 0, 0, 0);
       
@@ -30,6 +28,6 @@ export const isWithinBusinessHours = (timeString) => {
       return timeToCheck >= openTime && timeToCheck <= closeTime;
     } catch (e) {
       console.error("Error parsing time:", e);
-      return true; // Default to open if there's an error
+      return true; 
     }
   };

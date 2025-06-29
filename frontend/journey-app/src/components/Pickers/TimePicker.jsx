@@ -8,29 +8,24 @@ const TimePicker = ({ isOpen, onSelect, onClose, position }) => {
   const modalRef = useRef(null);
   const [adjustedPosition, setAdjustedPosition] = useState({ top: 0, left: 0 });
 
-  // Update position when component mounts or position changes
   useEffect(() => {
     if (isOpen && position) {
-      // Calculate adjustments to ensure the picker stays within viewport
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
 
-      // Picker dimensions
       const pickerWidth = 260;
       const pickerHeight = 340;
       
       let { top, left } = position;
       
-      // Adjust if too close to right edge of viewport
       if (left + pickerWidth > viewportWidth - 20) {
         left = Math.max(20, viewportWidth - pickerWidth - 20);
       }
-      left += 30; // Add some padding from the left edge
+      left += 30; 
       
-      // Adjust if too close to bottom edge of viewport
       if (top + pickerHeight > viewportHeight - 20) {
         top = Math.max(20, viewportHeight - pickerHeight - 20);
-        top -= 80; // Add some padding from the bottom
+        top -= 80;
       }
       
       setAdjustedPosition({ top, left });
@@ -56,10 +51,8 @@ const TimePicker = ({ isOpen, onSelect, onClose, position }) => {
 
   if (!isOpen) return null;
 
-  // Generate hours 1-12
   const hours = Array.from({ length: 12 }, (_, i) => i + 1);
   
-  // Generate minutes from 0 to 55 in increments of 5
   const minutes = Array.from({ length: 12 }, (_, i) => i * 5);
 
   const handleHourChange = (hour) => {
@@ -104,7 +97,7 @@ const TimePicker = ({ isOpen, onSelect, onClose, position }) => {
       <div className="p-4">
         {/* Time picker UI */}
         <div className="flex items-start justify-between space-x-2">
-          {/* Hours - Single column */}
+          {/* Hours */}
           <div className="flex-1">
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1 text-center">
               Hour
@@ -129,7 +122,7 @@ const TimePicker = ({ isOpen, onSelect, onClose, position }) => {
 
           <div className="text-xl font-bold dark:text-white self-center">:</div>
 
-          {/* Minutes - 5 minute increments */}
+          {/* Minutes */}
           <div className="flex-1">
             <label className="block text-xs text-slate-500 dark:text-slate-400 mb-1 text-center">
               Minute

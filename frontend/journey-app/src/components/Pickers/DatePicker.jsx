@@ -6,7 +6,6 @@ import {
   MdCheck,
 } from "react-icons/md";
 
-// Updated to start with Monday
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = [
   "January",
@@ -29,29 +28,24 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
   const modalRef = useRef(null);
   const [adjustedPosition, setAdjustedPosition] = useState({ top: 0, left: 0 });
 
-  // Update position when component mounts or position changes
   useEffect(() => {
     if (isOpen && position) {
-      // Calculate adjustments to ensure the picker stays within viewport
       const viewportWidth = window.innerWidth;
       const viewportHeight = window.innerHeight;
       
-      // Ppicker dimensions
       const pickerWidth = 280;
       const pickerHeight = 420;
       
       let { top, left } = position;
       
-      // Adjust if too close to right edge of viewport
       if (left + pickerWidth > viewportWidth - 20) {
         left = Math.max(20, viewportWidth - pickerWidth - 20);
       }
-      left += 30; // Add some padding from the left edge
+      left += 30; 
       
-      // Adjust if too close to bottom edge of viewport
       if (top + pickerHeight > viewportHeight - 20) {
         top = Math.max(20, viewportHeight - pickerHeight - 20);
-        top -= 80; // Add some padding from the bottom
+        top -= 80; 
       }
       
       setAdjustedPosition({ top, left });
@@ -80,25 +74,19 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
   const month = currentDate.getMonth();
   const year = currentDate.getFullYear();
 
-  // Get the first day of the month (0 = Sunday, 1 = Monday, etc.)
   const firstDayOfMonth = new Date(year, month, 1).getDay();
 
-  // Convert to Monday-based index (0 = Monday, 6 = Sunday)
   const mondayBasedFirstDay = firstDayOfMonth === 0 ? 6 : firstDayOfMonth - 1;
 
-  // Get the number of days in the month
   const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  // Generate calendar grid
   const generateCalendarGrid = () => {
     const days = [];
 
-    // Add empty cells for days before the first day of the month
     for (let i = 0; i < mondayBasedFirstDay; i++) {
       days.push(<div key={`empty-${i}`} className="h-8 w-8"></div>);
     }
 
-    // Add cells for each day of the month
     for (let day = 1; day <= daysInMonth; day++) {
       const isSelected =
         selectedDate.getDate() === day &&
@@ -140,12 +128,10 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
   };
 
   const handleConfirm = () => {
-    // Format date as DD/MM/YYYY consistently
     const day = selectedDate.getDate().toString().padStart(2, "0");
     const month = (selectedDate.getMonth() + 1).toString().padStart(2, "0");
     const year = selectedDate.getFullYear();
 
-    // Use consistent DD/MM/YYYY format
     onSelect(`${day}/${month}/${year}`);
   };
 
@@ -204,7 +190,7 @@ const DatePicker = ({ isOpen, onSelect, onClose, position }) => {
       </div>
 
       <div className="p-3">
-        {/* Days of week header - Now starts with Monday */}
+        {/* Days of week header */}
         <div className="grid grid-cols-7 gap-1 mb-2">
           {DAYS.map((day) => (
             <div

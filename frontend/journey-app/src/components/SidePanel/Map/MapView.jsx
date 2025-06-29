@@ -25,11 +25,10 @@ const mapContainerStyle = {
 };
 
 const defaultCenter = {
-  lat: 44.439663, // Default location (adjust as needed)
+  lat: 44.439663, 
   lng: 26.096306,
 };
 
-// Helper to extract mentions from text
 export const extractLocationMentions = (text) => {
   if (!text) return [];
 
@@ -38,11 +37,10 @@ export const extractLocationMentions = (text) => {
   return matches.map((match) => ({
     fullMatch: match[0],
     locationName: match[1],
-    location: null, // Will be populated with Google Places data
+    location: null, 
   }));
 };
 
-// Helper to calculate route between two locations
 export const calculateRoute = async (origin, destination) => {
   if (!window.google || !origin || !destination) return null;
 
@@ -63,7 +61,6 @@ export const calculateRoute = async (origin, destination) => {
 };
 
 const getRouteColor = (index) => {
-  // Array of distinct colors for different route segments
   const colors = [
     "#2BE92B", // Green
     "#3B82F6", // Blue
@@ -94,7 +91,6 @@ const getRouteColor = (index) => {
 };
 
 const getDayMarkerColor = (dayName, index = 0) => {
-  // Array of distinct colors for different days
   const colors = [
     "#EC4899", // Pink (default)
     "#3B82F6", // Blue
@@ -120,11 +116,9 @@ const getDayMarkerColor = (dayName, index = 0) => {
     "#2DD4BF", // Teal (lighter)
   ];
 
-  // For special day names, use specific colors
-  if (dayName === "All days") return "#3B82F6"; // Default blue
-  if (dayName === "Before trip") return "#64748B"; // Slate gray
+  if (dayName === "All days") return "#3B82F6"; 
+  if (dayName === "Before trip") return "#64748B"; 
 
-  // If we have an index (e.g., from days array), use that
   return colors[(index + 1) % colors.length];
 };
 
@@ -159,11 +153,8 @@ export const MapView = forwardRef(
     const [showAllLocations, setShowAllLocations] = useState(false);
     const [noteMarkers, setNoteMarkers] = useState([]);
 
-    // Expose methods to parent components
     useImperativeHandle(ref, () => ({
-      // Method to highlight a location on the map
       highlightLocation: (location) => {
-        // Find the matching marker
         const foundLocation = locations.find(
           (loc) =>
             loc.locationName === location.locationName ||
@@ -171,25 +162,19 @@ export const MapView = forwardRef(
         );
 
         if (foundLocation) {
-          // Center map on this location
           if (mapRef.current) {
             mapRef.current.panTo(foundLocation.location);
             mapRef.current.setZoom(15);
           }
 
-          // Call handleMarkerClick to show infoWindow and animate
           handleMarkerClick(foundLocation);
         }
       },
-      // Get route information between locations
       getRouteInformation: () => {
         return routeInfo;
       },
-      // Add this new method to expose locations
       getLocations: () => {
-        // Transform the locations array to match the format expected by weatherService.js
         const transformedLocations = locations.map((location) => {
-          // Ensure we extract all possible coordinate formats
           const coordinates = location.location
             ? {
                 lat: location.location.lat,
@@ -202,10 +187,8 @@ export const MapView = forwardRef(
             locationName: location.locationName,
             address: location.address || location.formatted_address,
             coordinates: coordinates,
-            // Keep original lat/lng too for direct access
             lat: coordinates ? coordinates.lat : null,
             lng: coordinates ? coordinates.lng : null,
-            // Keep original properties for backward compatibility
             formattedAddress: location.address || location.formatted_address,
             location: location.location,
           };
@@ -220,14 +203,11 @@ export const MapView = forwardRef(
       libraries,
     });
 
-    // Extract and geocode locations from content
     useEffect(() => {
       if (!isLoaded || !mapReady || !content) return;
 
-      // Extract unique locations by name
       const mentionedLocations = extractLocationMentions(content);
 
-      // Create a map to deduplicate locations by name
       const uniqueLocations = new Map();
 
       mentionedLocations.forEach((loc) => {
@@ -242,7 +222,6 @@ export const MapView = forwardRef(
           mapRef.current
         );
 
-        // Geocode all unique locations
         const promises = Array.from(uniqueLocations.values()).map((loc) => {
           return new Promise((resolve) => {
             const request = {
@@ -278,7 +257,7 @@ export const MapView = forwardRef(
                     getUrl: result.photos[0].getUrl.bind(result.photos[0]) 
                   } : null,
                   address: result.formatted_address,
-                  opening_hours: result.opening_hours, // Add this line
+                  opening_hours: result.opening_hours, 
                 });
               } else {
                 resolve({
@@ -294,18 +273,14 @@ export const MapView = forwardRef(
           const validLocations = updatedLocations.filter((loc) => loc.location);
           setLocations(validLocations);
 
-          // Clear any previous routes when locations change
           setRouteData(null);
           setRouteInfo(null);
 
-          // Center map on the valid locations
           if (validLocations.length > 0 && mapRef.current) {
             if (validLocations.length === 1) {
-              // If only one location, center on it with closer zoom
               mapRef.current.panTo(validLocations[0].location);
               mapRef.current.setZoom(14);
             } else {
-              // If multiple locations, fit bounds to show all
               fitMapBounds(validLocations);
             }
           }
@@ -317,48 +292,36 @@ export const MapView = forwardRef(
       }
     }, [content, isLoaded, mapReady]);
 
-    // Handle map click to close info window
     const onMapClick = useCallback(() => {
-      // Close the info window when clicking on the map
       if (selectedMarker) {
         setSelectedMarker(null);
       }
     }, [selectedMarker]);
 
-    // Add this function to the MapView component to create unique locations for each day
     const createDaySpecificLocations = (dayLocations, dayName) => {
-      // Create a copy of each location with a day-specific identifier
       return dayLocations.map((location, index) => ({
         ...location,
-        // Create a unique ID by combining the location name with the day and position
         uniqueId: `${
           location.name || location.locationName
         }-${dayName}-${index}`,
-        // Keep track of which day this instance belongs to
         dayName: dayName,
       }));
     };
 
-    // Update the calculateRouteForLocations function to work with all locations when showAllLocations is true
     const calculateRouteForLocations = async () => {
       let locationsToRoute = [];
       let dayToUse = null;
 
-      // Different behavior based on "Show All Locations" toggle
       if (showAllLocations) {
-        // If showing all locations, find all locations across all days in order
         let allDayLocationsOrdered = [];
         
-        // Process each day in order and collect locations
         days.forEach(day => {
           const dayLocationNames = day.locations || [];
           
-          // Store the day name for the first day with locations
           if (!dayToUse && dayLocationNames.length > 0) {
             dayToUse = day.date;
           }
           
-          // Find matching locations from our geocoded locations array
           dayLocationNames.forEach(locationName => {
             const matchingLocation = locations.find(loc => {
               const locName = loc.name || "";
@@ -367,7 +330,6 @@ export const MapView = forwardRef(
             });
             
             if (matchingLocation) {
-              // Add day information to the location for display in the route
               const locationWithDay = {
                 ...matchingLocation,
                 day: day.date
@@ -377,7 +339,6 @@ export const MapView = forwardRef(
           });
         });
         
-        // Deduplicate while preserving order
         const seen = new Set();
         allDayLocationsOrdered.forEach(location => {
           const key = location.uniqueId || location.placeId || 
@@ -388,10 +349,8 @@ export const MapView = forwardRef(
           }
         });
         
-        // Use "All days" as the day name for the route info
         dayToUse = "All days";
       } else {
-        // Original behavior for single day routes
         const currentDay = days[currentDayIndex];
         if (!currentDay) {
           alert("No day selected");
@@ -399,7 +358,6 @@ export const MapView = forwardRef(
         }
         dayToUse = currentDay.date;
         
-        // Get locations from the current day IN ORDER from the content
         const dayLocationNames = currentDay.locations || [];
 
         if (!dayLocationNames || dayLocationNames.length < 2) {
@@ -407,7 +365,6 @@ export const MapView = forwardRef(
           return;
         }
 
-        // Create an ordered array that preserves the sequence from the content
         dayLocationNames.forEach((locationName) => {
           const matchingLocation = locations.find((loc) => {
             const locInputName = loc.locationName;
@@ -415,12 +372,10 @@ export const MapView = forwardRef(
           });
 
           if (matchingLocation) {
-            // Add to our ordered array if we found a match
             locationsToRoute.push(matchingLocation);
           }
         });
         
-        // Deduplicate while preserving order - use a Map with uniqueId as key
         const uniqueOrderedLocations = [];
         const seen = new Set();
 
@@ -441,20 +396,17 @@ export const MapView = forwardRef(
         return;
       }
 
-      // Clear any existing routes first
       setShowPolylines(false);
       setRoutePaths([]);
       setRouteData(null);
       setMultipleRouteData([]);
       setRouteInfo(null);
 
-      // Create day-specific copies of locations
       const daySpecificLocations = createDaySpecificLocations(
         locationsToRoute,
         dayToUse
       );
 
-      // Continue with the rest of the route calculation
       setIsCalculatingRoute(true);
       setMultipleRouteData([]);
       setRouteData(null);
@@ -462,25 +414,21 @@ export const MapView = forwardRef(
       try {
         const directionsService = new window.google.maps.DirectionsService();
 
-        // Create individual route legs
         let allRouteLegs = [];
         let totalDistance = 0;
         let totalDuration = 0;
         let allBounds = new window.google.maps.LatLngBounds();
         let allRouteResults = [];
 
-        // Process each pair of locations to create a leg
         for (let i = 0; i < daySpecificLocations.length - 1; i++) {
           const origin = daySpecificLocations[i].location;
           const destination = daySpecificLocations[i + 1].location;
 
-          // Add a slight offset to coordinates when using transit mode if locations are identical
           if (
             travelMode === "TRANSIT" &&
             origin.lat === destination.lat &&
             origin.lng === destination.lng
           ) {
-            // Add a very small offset to the destination (0.0001 degree ≈ 10 meters)
             destination.lat += 0.0001;
             destination.lng += 0.0001;
           }
@@ -500,7 +448,6 @@ export const MapView = forwardRef(
             totalDistance += leg.distance.value;
             totalDuration += leg.duration.value;
 
-            // Add the day information to the route leg if we're showing all days
             const fromDay = showAllLocations && daySpecificLocations[i].day ? 
                           `[${daySpecificLocations[i].day}] ` : '';
             const toDay = showAllLocations && daySpecificLocations[i+1].day ? 
@@ -528,18 +475,15 @@ export const MapView = forwardRef(
           }
         }
 
-        // Format total distance and duration
         const formattedTotalDistance =
           (totalDistance / 1000).toFixed(1) + " km";
         const formattedTotalDuration = formatDuration(totalDuration);
 
-        // Create a more detailed route info object
         const routeInfoData = {
           legs: daySpecificLocations
             .map((loc, index) => {
-              if (index >= daySpecificLocations.length - 1) return null; // Skip last location
+              if (index >= daySpecificLocations.length - 1) return null; 
 
-              // Find the corresponding route leg
               const routeLeg = allRouteLegs[index];
               if (!routeLeg) return null;
 
@@ -550,34 +494,29 @@ export const MapView = forwardRef(
                 duration: routeLeg.duration,
               };
             })
-            .filter(Boolean), // Remove null entries
+            .filter(Boolean), 
           total: {
             distance: formattedTotalDistance,
             duration: formattedTotalDuration,
             mode: travelMode,
             day: dayToUse,
-            // Add a list of all locations involved for easier matching
             locations: daySpecificLocations.map(
               (loc) => loc.locationName
             ),
           },
         };
 
-        // Store all route legs for rendering
         setMultipleRouteData(allRouteResults);
         setRouteInfo(routeInfoData);
 
-        // Fit map to show all locations
         if (mapRef.current) {
           if (allBounds && !allBounds.isEmpty()) {
-            // Create a temporary marker for each location to ensure we include all points
             daySpecificLocations.forEach((location) => {
               if (location.location) {
                 allBounds.extend(location.location);
               }
             });
 
-            // Calculate appropriate padding based on map size
             const mapDiv = mapRef.current.getDiv();
             const mapWidth = mapDiv.offsetWidth;
             const mapHeight = mapDiv.offsetHeight;
@@ -587,7 +526,6 @@ export const MapView = forwardRef(
               Math.max(10, 15 - Math.min(mapWidth, mapHeight) / 100)
             );
 
-            // Convert percent to pixels (padding on all sides)
             const padding = {
               top: (mapHeight * paddingPercent) / 100,
               right: (mapWidth * paddingPercent) / 100,
@@ -595,10 +533,8 @@ export const MapView = forwardRef(
               left: (mapWidth * paddingPercent) / 100,
             };
 
-            // First fit to bounds with padding
             mapRef.current.fitBounds(allBounds, padding);
 
-            // After bounds are fitted, give the map a moment to update, then fine-tune the zoom
             setTimeout(() => {
               if (mapRef.current) {
                 const currentZoom = mapRef.current.getZoom();
@@ -616,11 +552,9 @@ export const MapView = forwardRef(
             fitMapBounds(daySpecificLocations, 15);
           }
 
-          // Set a flag to indicate that a route has been calculated
           mapRef.current.routeDisplayed = true;
         }
 
-        // Notify parent with more detailed information
         setTimeout(() => {
           if (onRouteChange) {
             onRouteChange(true, dayToUse, routeInfoData);
@@ -637,11 +571,9 @@ export const MapView = forwardRef(
       } finally {
         setIsCalculatingRoute(false);
       }
-      // After success, explicitly increment the routeRenderKey once
       setRouteRenderKey((prev) => prev + 1);
     };
 
-    // Helper function to format duration in seconds to hours and minutes
     const formatDuration = (seconds) => {
       const hours = Math.floor(seconds / 3600);
       const minutes = Math.floor((seconds % 3600) / 60);
@@ -652,14 +584,12 @@ export const MapView = forwardRef(
       return `${minutes} min`;
     };
 
-    // Fit map to show all markers
     const fitMapBounds = useCallback((locationsToFit, paddingPercent = 20) => {
       if (!mapRef.current || !locationsToFit?.length) return;
 
       const bounds = new window.google.maps.LatLngBounds();
       let validLocationCount = 0;
 
-      // Add all valid locations to bounds
       locationsToFit.forEach((location) => {
         if (
           location.location &&
@@ -671,9 +601,7 @@ export const MapView = forwardRef(
         }
       });
 
-      // Only fit bounds if we have valid locations
       if (validLocationCount > 0) {
-        // Calculate padding as percentage of map width/height
         const mapDiv = mapRef.current.getDiv();
         const mapWidth = mapDiv.offsetWidth;
         const mapHeight = mapDiv.offsetHeight;
@@ -684,34 +612,26 @@ export const MapView = forwardRef(
           left: (mapWidth * paddingPercent) / 100,
         };
 
-        // Fit bounds with padding
         mapRef.current.fitBounds(bounds, padding);
 
-        // Add a listener to adjust zoom level once bounds are set
         const listener = window.google.maps.event.addListener(
           mapRef.current,
           "idle",
           () => {
             const zoom = mapRef.current.getZoom();
 
-            // Adjust zoom level based on number of locations and map size
             if (validLocationCount === 1) {
-              // For a single location, zoom in closer
               mapRef.current.setZoom(15);
             } else if (validLocationCount === 2) {
-              // For two locations, don't zoom out too far
               if (zoom < 9) mapRef.current.setZoom(9);
               if (zoom > 14) mapRef.current.setZoom(14);
             } else if (validLocationCount <= 5) {
-              // For a few locations, ensure reasonable zoom
               if (zoom < 8) mapRef.current.setZoom(8);
               if (zoom > 13) mapRef.current.setZoom(13);
             } else {
-              // For many locations, ensure everything fits
               if (zoom > 12) mapRef.current.setZoom(12);
             }
 
-            // Remove this listener after first run to avoid infinite loops
             window.google.maps.event.removeListener(listener);
           }
         );
@@ -723,11 +643,9 @@ export const MapView = forwardRef(
       setMapReady(true);
     }, []);
 
-    // Add animation to markers
     const handleMarkerClick = (location) => {
       setSelectedMarker(location);
 
-      // Bounce animation - use uniqueId for consistent reference
       const markerId = location.uniqueId || location.placeId;
       if (markerId && markersRef.current[markerId]) {
         const marker = markersRef.current[markerId];
@@ -738,46 +656,35 @@ export const MapView = forwardRef(
       }
     };
 
-    // Update the clearRoute function
     const clearRoute = () => {
-      // Clear all route data
       setRouteData(null);
       setStableRouteData(null);
       setMultipleRouteData([]);
       setStableMultipleRouteData([]);
       setRouteInfo(null);
 
-      // Clear polylines
       setShowPolylines(false);
       setRoutePaths([]);
 
-      // Force a re-render of the map by updating the route render key
-      // And increment by a larger amount to ensure DOM state changes
       setRouteRenderKey((prev) => prev + 10);
 
-      // Instead of showing all locations, adjust the map to show only current day's locations
-      // (but only if we're not in "showAllLocations" mode)
       if (!showAllLocations && days.length > 0 && days[currentDayIndex]) {
         const currentDayLocations = getLocationsForDay(days[currentDayIndex]);
         if (currentDayLocations.length > 0) {
-          // Use a slight delay to ensure state is updated
           setTimeout(() => {
             fitMapBounds(currentDayLocations, 15);
           }, 50);
         }
       } else {
-        // If we're showing all locations, then fit to all locations
         if (locations.length > 0) {
           fitMapBounds(locations, 20);
         }
       }
 
-      // Clean up any remaining polylines by re-loading the map
       if (mapRef.current) {
         const currentCenter = mapRef.current.getCenter();
         const currentZoom = mapRef.current.getZoom();
 
-        // Force the map to reset its internal state
         setTimeout(() => {
           if (mapRef.current) {
             mapRef.current.setCenter(currentCenter);
@@ -786,7 +693,6 @@ export const MapView = forwardRef(
         }, 50);
       }
 
-      // Add a small delay before notifying parent
       setTimeout(() => {
         if (onRouteChange) {
           onRouteChange(false, days[currentDayIndex]?.date);
@@ -794,11 +700,9 @@ export const MapView = forwardRef(
       }, 100);
     };
 
-    // Fix for the organizeLocationsByDay function
     const organizeLocationsByDay = useCallback(() => {
       if (!content) return [];
 
-      // Extract dates and locations with their positions
       const dateRegex = /!date\{([^}]+)\}/g;
       const locationRegex = /@location\{([^}]+)\}/g;
 
@@ -809,35 +713,29 @@ export const MapView = forwardRef(
 
       const contentLocations = [...content.matchAll(locationRegex)].map(
         (match) => ({
-          // Store the locationName as it appears in content, not name
           locationName: match[1],
           position: match.index,
         })
       );
 
-      // If no dates, all locations belong to one day
       if (dates.length === 0) {
         return contentLocations.length > 0
           ? [
               {
                 date: "All days",
-                // Store locationName instead of name
                 locations: contentLocations.map((loc) => loc.locationName),
               },
             ]
           : [];
       }
 
-      // Sort dates by position
       dates.sort((a, b) => a.position - b.position);
 
-      // Create days array
       const daysArray = [];
 
-      // Add locations before first date as "Before trip"
       const beforeTripLocations = contentLocations
         .filter((loc) => loc.position < dates[0].position)
-        .map((loc) => loc.locationName); // Use locationName
+        .map((loc) => loc.locationName); 
 
       if (beforeTripLocations.length > 0) {
         daysArray.push({
@@ -846,7 +744,6 @@ export const MapView = forwardRef(
         });
       }
 
-      // Add locations between dates
       for (let i = 0; i < dates.length; i++) {
         const currentDate = dates[i];
         const nextDate = i < dates.length - 1 ? dates[i + 1] : null;
@@ -857,7 +754,7 @@ export const MapView = forwardRef(
               loc.position > currentDate.position &&
               (!nextDate || loc.position < nextDate.position)
           )
-          .map((loc) => loc.locationName); // Use locationName consistently
+          .map((loc) => loc.locationName); 
 
         daysArray.push({
           date: currentDate.value,
@@ -868,48 +765,38 @@ export const MapView = forwardRef(
       return daysArray;
     }, [content]);
 
-    // Add this effect to update days when content changes
     useEffect(() => {
       const newDays = organizeLocationsByDay();
       setDays(newDays);
-      setCurrentDayIndex(0); // Reset to first day when content changes
+      setCurrentDayIndex(0); 
     }, [content, organizeLocationsByDay]);
 
-    // Fix for goToPreviousDay function
     const goToPreviousDay = () => {
       if (currentDayIndex > 0) {
         const newIndex = currentDayIndex - 1;
 
-        // Clear any existing routes
         setRouteData(null);
         setStableRouteData(null);
         setMultipleRouteData([]);
         setStableMultipleRouteData([]);
         setRouteInfo(null);
 
-        // Clear polylines
         setShowPolylines(false);
         setRoutePaths([]);
 
-        // Force a re-render of the map by updating the route render key
         setRouteRenderKey((prev) => prev + 10);
 
-        // Always disable "show all locations" when changing days
         setShowAllLocations(false);
 
-        // Update the day index before fitting to new day's locations
         setCurrentDayIndex(newIndex);
 
-        // Get locations for the new day and fit map bounds to them
         const newDayLocations = getLocationsForDay(days[newIndex]);
         if (newDayLocations.length > 0) {
-          // Use a slight delay to ensure state is updated
           setTimeout(() => {
             fitMapBounds(newDayLocations, 15);
           }, 50);
         }
 
-        // Notify parent component about day change
         if (onRouteChange) {
           setTimeout(() => {
             onRouteChange(false, days[newIndex].date);
@@ -922,36 +809,28 @@ export const MapView = forwardRef(
       if (currentDayIndex < days.length - 1) {
         const newIndex = currentDayIndex + 1;
 
-        // Clear any existing routes
         setRouteData(null);
         setStableRouteData(null);
         setMultipleRouteData([]);
         setStableMultipleRouteData([]);
         setRouteInfo(null);
 
-        // Clear polylines
         setShowPolylines(false);
         setRoutePaths([]);
 
-        // Force a re-render of the map by updating the route render key
         setRouteRenderKey((prev) => prev + 10);
 
-        // Always disable "show all locations" when changing days
         setShowAllLocations(false);
 
-        // Update the day index before fitting to new day's locations
         setCurrentDayIndex(newIndex);
 
-        // Get locations for the new day and fit map bounds to them
         const newDayLocations = getLocationsForDay(days[newIndex]);
         if (newDayLocations.length > 0) {
-          // Use a slight delay to ensure state is updated
           setTimeout(() => {
             fitMapBounds(newDayLocations, 15);
           }, 50);
         }
 
-        // Notify parent component about day change
         if (onRouteChange) {
           setTimeout(() => {
             onRouteChange(false, days[newIndex].date);
@@ -960,7 +839,6 @@ export const MapView = forwardRef(
       }
     };
 
-    // Add this helper function to get locations for a specific day
     const getLocationsForDay = (day) => {
       if (!day || !day.locations) return [];
       
@@ -974,11 +852,9 @@ export const MapView = forwardRef(
       });
     };
 
-    // Additional debug function
     useEffect(() => {}, [days, locations]);
 
     useEffect(() => {
-      // Extract polyline paths from multipleRouteData
       if (multipleRouteData.length > 0) {
         try {
           const paths = multipleRouteData
@@ -992,11 +868,9 @@ export const MapView = forwardRef(
                 return null;
               }
 
-              // Get the path from the route
               const route = segment.directions.routes[0];
               const path = route.overview_path || [];
 
-              // Convert to plain objects to avoid reference issues
               const pathArray = path.map((point) => ({
                 lat: point.lat(),
                 lng: point.lng(),
@@ -1018,7 +892,6 @@ export const MapView = forwardRef(
 
           setRoutePaths(paths);
 
-          // Wait a moment for the map to be ready - but don't continuously update
           if (paths.length > 0 && !showPolylines) {
             setTimeout(() => {
               setShowPolylines(true);
@@ -1031,10 +904,9 @@ export const MapView = forwardRef(
         setRoutePaths([]);
         setShowPolylines(false);
       }
-    }, [multipleRouteData]); // Only depends on multipleRouteData which is set by button click
+    }, [multipleRouteData]); 
 
     useEffect(() => {
-      // Store route data in stable references when they change
       if (routeData) {
         setStableRouteData(routeData);
       }
@@ -1044,15 +916,12 @@ export const MapView = forwardRef(
       }
     }, [routeData, multipleRouteData]);
 
-    // Add effect to adjust map bounds when toggling between all locations and current day
     useEffect(() => {
       if (!mapRef.current || locations.length === 0) return;
 
-      // If showing all locations, fit the map to show all of them
       if (showAllLocations) {
         fitMapBounds(locations, 15);
       } else {
-        // Otherwise fit only to the current day's locations
         if (days.length > 0 && days[currentDayIndex]) {
           const dayLocationNames = days[currentDayIndex].locations || [];
           const currentDayLocations = locations.filter((location) => {
@@ -1070,14 +939,11 @@ export const MapView = forwardRef(
       }
     }, [showAllLocations, locations, days, currentDayIndex, fitMapBounds]);
 
-    // Add this effect to automatically set showAllLocations when days contain multiple locations
     useEffect(() => {
       if (days.length > 1) {
-        // Check if we have locations across multiple days
         let daysWithLocations = 0;
 
         days.forEach((day) => {
-          // Count only days that actually have locations that match with our geocoded locations
           const hasMatchingLocations = day.locations?.some((locationName) =>
             locations.some(
               (loc) =>
@@ -1090,7 +956,6 @@ export const MapView = forwardRef(
           }
         });
 
-        // If we have locations across multiple days, show all locations automatically
         if (daysWithLocations > 1) {
           setShowAllLocations(true);
         }
@@ -1114,10 +979,8 @@ export const MapView = forwardRef(
       for (const note of notes) {
         if (!note.locations || note.locations.length === 0) continue;
 
-        // Use first location from each note
         const location = note.locations[0];
 
-        // Get geocoding data
         try {
           const result = await new Promise((resolve) => {
             placesService.findPlaceFromQuery(
@@ -1159,7 +1022,6 @@ export const MapView = forwardRef(
 
       setNoteMarkers(processedMarkers);
 
-      // Fit map bounds if we have markers
       if (processedMarkers.length > 0) {
         const bounds = new window.google.maps.LatLngBounds();
         processedMarkers.forEach((marker) => {
@@ -1199,7 +1061,6 @@ export const MapView = forwardRef(
           <GoogleMap
             key={`map-container-${routeRenderKey}`}
             mapContainerStyle={mapContainerStyle}
-            // Only use defaultCenter for initial render, not when locations exist
             center={locations.length === 0 ? defaultCenter : undefined}
             zoom={locations.length === 0 ? 10 : undefined}
             onLoad={onMapLoad}
@@ -1265,7 +1126,6 @@ export const MapView = forwardRef(
                     }
                   }
 
-                  // Get color based on day
                   const markerColor = getDayMarkerColor(dayName, dayIndex);
 
                   return (
@@ -1286,7 +1146,7 @@ export const MapView = forwardRef(
                       animation={window.google.maps.Animation.DROP}
                       label={{
                         text: `${idx + 1}`,
-                        color: "#000000", // Black text for better contrast on colored markers
+                        color: "#000000", 
                         fontWeight: "bold",
                       }}
                       icon={{
@@ -1294,7 +1154,7 @@ export const MapView = forwardRef(
                         fillColor: markerColor,
                         fillOpacity: 1,
                         strokeWeight: 2,
-                        strokeColor: "#000000", // Black border for better contrast
+                        strokeColor: "#000000", 
                         scale: 1.5,
                         anchor: new window.google.maps.Point(12, 24),
                       }}
@@ -1303,12 +1163,11 @@ export const MapView = forwardRef(
                 })
               : days.length > 0 && days[currentDayIndex]
               ? (() => {
-                  // Same logic used for the location list - get ordered day locations
+                  // Ordered day locations
                   const dayLocationNames =
                     days[currentDayIndex].locations || [];
                   const orderedDayLocations = [];
 
-                  // For each location mentioned in the content (in order), find its full data
                   dayLocationNames.forEach((locationName) => {
                     const matchingLocation = locations.find((loc) => {
                       const locName = loc.name || "";
@@ -1324,7 +1183,6 @@ export const MapView = forwardRef(
                     }
                   });
 
-                  // Deduplicate while preserving order
                   const uniqueOrderedLocations = [];
                   const seen = new Set();
 
@@ -1341,9 +1199,7 @@ export const MapView = forwardRef(
                     }
                   });
 
-                  // Now render the markers in the correct order
                   return uniqueOrderedLocations.map((location, idx) => {
-                    // Get color based on current day
                     const dayName = days[currentDayIndex].date;
                     const markerColor = getDayMarkerColor(
                       dayName,
@@ -1367,8 +1223,8 @@ export const MapView = forwardRef(
                         }}
                         animation={window.google.maps.Animation.DROP}
                         label={{
-                          text: `${idx + 1}`, // Index reflects the order in content
-                          color: "#000000", // Black text
+                          text: `${idx + 1}`, 
+                          color: "#000000", 
                           fontWeight: "bold",
                         }}
                         icon={{
@@ -1376,7 +1232,7 @@ export const MapView = forwardRef(
                           fillColor: markerColor,
                           fillOpacity: 1,
                           strokeWeight: 2,
-                          strokeColor: "#000000", // Black border
+                          strokeColor: "#000000", 
                           scale: 1.5,
                           anchor: new window.google.maps.Point(12, 24),
                         }}
@@ -1385,7 +1241,6 @@ export const MapView = forwardRef(
                   });
                 })()
               : locations.map((location, idx) => (
-                  // Original marker rendering for when no days are defined - keep blue
                   <Marker
                     key={`${location.placeId || location.locationName}-${idx}`}
                     position={location.location}
@@ -1404,7 +1259,7 @@ export const MapView = forwardRef(
                     }}
                     icon={{
                       path: "M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z",
-                      fillColor: "#3B82F6", // Default blue
+                      fillColor: "#3B82F6", 
                       fillOpacity: 1,
                       strokeWeight: 2,
                       strokeColor: "#FFFFFF",
@@ -1442,7 +1297,6 @@ export const MapView = forwardRef(
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           console.log('Image failed to load');
-                          // Hide the entire container div instead of just the image
                           e.target.parentElement.style.display = 'none';
                         }}
                       />
@@ -1464,19 +1318,19 @@ export const MapView = forwardRef(
                 directions={routeData || stableRouteData}
                 options={{
                   polylineOptions: {
-                    strokeColor: "#2BE92B", // Green color for route
+                    strokeColor: "#2BE92B", 
                     strokeWeight: 5,
-                    clickable: true, // Make lines clickable
+                    clickable: true, 
                     zIndex: 10, // Ensure high z-index to prevent disappearing
                   },
-                  suppressMarkers: true, // We already have our own markers
-                  preserveViewport: true, // Add this to prevent zoom affecting routes
-                  routeIndex: 0, // Explicitly set route index
+                  suppressMarkers: true, 
+                  preserveViewport: true, 
+                  routeIndex: 0, 
                 }}
               />
             )}
 
-            {/* Instead, only render when multipleRouteData changes (via button click) */}
+            {/* Instead, only render when multipleRouteData changes */}
             {(multipleRouteData.length > 0 ||
               stableMultipleRouteData.length > 0) &&
               (multipleRouteData.length > 0
@@ -1495,24 +1349,24 @@ export const MapView = forwardRef(
                       polylineOptions: {
                         strokeColor: getRouteColor(index),
                         strokeWeight: 5,
-                        strokeOpacity: 0.9, // Increased opacity
+                        strokeOpacity: 0.9, 
                         clickable: true,
-                        zIndex: 10 + index, // Ensure high z-index with increment for each route
+                        zIndex: 10 + index, 
                       },
                       suppressMarkers: true,
-                      preserveViewport: true, // This prevents zoom changes from affecting routes
-                      routeIndex: 0, // Explicitly set route index
+                      preserveViewport: true, 
+                      routeIndex: 0, 
                     }}
                   />
                 );
               })}
 
-            {/* Update polyline rendering to be more stable */}
+            {/* Polyline rendering*/}
             {showPolylines && routePaths.length > 0 && (
               <>
                 {routePaths.map((routePath, index) => (
                   <Polyline
-                    key={`polyline-${index}`} // Remove routeRenderKey to prevent continuous updates
+                    key={`polyline-${index}`} 
                     path={routePath.path}
                     options={{
                       strokeColor: routePath.color,
@@ -1583,7 +1437,6 @@ export const MapView = forwardRef(
                                   loc.locationName === locationName
                               )
                           );
-                          // Create a set for unique location names
                           return new Set(filteredLocations).size;
                         })()
                       : locations.length}
@@ -1651,7 +1504,7 @@ export const MapView = forwardRef(
                       </button>
                     ) : (
                       <div className="flex gap-2">
-                        {/* Transportation mode selection (vertically stacked) */}
+                        {/* Transportation mode selection */}
                         <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
                           <button
                             onClick={() => setTravelMode("DRIVING")}
@@ -1713,7 +1566,7 @@ export const MapView = forwardRef(
                         </div>
 
                         <div className="flex flex-col">
-                          {/* Create Route button - smaller size and width */}
+                          {/* Create Route button */}
                           <button
                             onClick={calculateRouteForLocations}
                             disabled={isCalculatingRoute}
@@ -1760,7 +1613,7 @@ export const MapView = forwardRef(
                           </button>
                         </div>
 
-                        {/* Day navigation - moved below the route controls */}
+                        {/* Day navigation */}
                         {days.length > 1 && (
                           <div className="flex items-center">
                             <button
@@ -1843,9 +1696,9 @@ export const MapView = forwardRef(
 
             {/* Modify the locations list rendering to conditionally show all locations */}
             <ul className="divide-y divide-slate-100 dark:divide-slate-600 max-h-52 overflow-y-auto">
-              {/* Show either all locations or just those for current day based on toggle */}
+              {/* Show all locations or just the current day based on toggle */}
               {showAllLocations
-                ? // Create a deduplication system for the list too
+                ? 
                   (() => {
                     const uniqueLocations = new Map();
                     locations.forEach((location) => {
@@ -1896,7 +1749,6 @@ export const MapView = forwardRef(
                       days[currentDayIndex].locations || [];
                     const orderedDayLocations = [];
 
-                    // For each location in content (in order), find its matching full data
                     dayLocationNames.forEach((locationName) => {
                       const matchingLocation = locations.find((loc) => {
                         const locName = loc.name || "";
@@ -1912,7 +1764,6 @@ export const MapView = forwardRef(
                       }
                     });
 
-                    // Deduplicate while preserving order
                     const uniqueOrderedLocations = [];
                     const seen = new Set();
 
@@ -1934,7 +1785,6 @@ export const MapView = forwardRef(
                         key={idx}
                         className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
                         onClick={() => {
-                          // Center map on this location
                           if (mapRef.current) {
                             mapRef.current.panTo(location.location);
                             mapRef.current.setZoom(15);
@@ -1959,14 +1809,13 @@ export const MapView = forwardRef(
                         {/* Show leg information if route is calculated */}
                         {routeInfo && multipleRouteData.length > 0 && (
                           <div className="text-right ml-2">
-                            {/* Same route info as before */}
+                            {/* Same route info */}
                           </div>
                         )}
                       </li>
                     ));
                   })()
                 : locations.map((location, idx) => (
-                    // Original rendering for when no days are defined
                     <li
                       key={idx}
                       className="p-3 hover:bg-slate-50 dark:hover:bg-slate-600 cursor-pointer flex items-center"
