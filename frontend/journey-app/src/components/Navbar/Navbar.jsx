@@ -166,44 +166,138 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 flex items-center justify-between px-6 py-2 drop-shadow transition-colors">
-      {/* Logo section */}
-      <div className="flex-shrink-0">
-        <Link 
-          to="/dashboard" 
-          className="flex items-center gap-2 hover:opacity-90 transition-opacity"
-          onClick={handleLogoClick}
-        >
-          <img src={WaypointLogo} alt="Waypoint" className="w-10 h-10" />
-          <h2 className="text-xl font-medium text-black dark:text-white">Waypoint</h2>
-        </Link>
+    <div className="bg-white dark:bg-slate-800 transition-colors">
+      {/* Desktop Layout */}
+      <div className="hidden md:flex items-center justify-between px-6 py-2 drop-shadow">
+        {/* Logo section */}
+        <div className="flex-shrink-0">
+          <Link 
+            to="/dashboard" 
+            className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+            onClick={handleLogoClick}
+          >
+            <img src={WaypointLogo} alt="Waypoint" className="w-10 h-10" />
+            <h2 className="text-xl font-medium text-black dark:text-white">Waypoint</h2>
+          </Link>
+        </div>
+
+        {/* Center section */}
+        <div className="flex items-center justify-center gap-4">
+          {pageTitle ? (
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
+              {pageTitle}
+            </h1>
+          ) : (
+            <div className="w-full grid grid-cols-3 gap-4">
+              {/* Map button (only on home page) */}
+              <div className="flex justify-end">
+                {isHomePage && (
+                  <button
+                    onClick={handleMapClick}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors"
+                    title="View Map"
+                  >
+                    <MdMap className="text-lg" />
+                    <span className="text-sm">Map</span>
+                  </button>
+                )}
+              </div>
+              
+              {/* Search bar */}
+              <div className="w-full">
+                {onSearchNotes && (
+                  <SearchBar
+                    value={searchQuery}
+                    onChange={({ target }) => {
+                      setSearchQuery(target.value);
+                    }}
+                    handleSearch={handleSearch}
+                    onClearSearch={onClearSearch}
+                  />
+                )}
+              </div>
+              
+              {/* Calendar button (only on home page) */}
+              <div className="flex justify-start">
+                {isHomePage && (
+                  <button
+                    onClick={handleCalendarClick}
+                    className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors"
+                    title="View Calendar"
+                  >
+                    <MdCalendarMonth className="text-lg" />
+                    <span className="text-sm">Calendar</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Controls section */}
+        <div className="flex items-center gap-4 flex-shrink-0">
+          {/* Sort Button */}
+          {onSortChange && (
+            <div className="relative">
+              <button 
+                ref={sortButtonRef}
+                onClick={() => setSortMenuOpen(!sortMenuOpen)} 
+                className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
+                title={`Currently sorted by: ${getSortDisplayText(currentSortType)}`}
+              >
+                {getSortIcon(currentSortType)}
+                <span className="text-sm">{getSortDisplayText(currentSortType)}</span>
+              </button>
+              
+              {renderSortDropdown()}
+            </div>
+          )}
+          <DarkModeToggle />
+          {userInfo && <ProfileInfo userInfo={userInfo} onLogout={onLogout} />}
+        </div>
       </div>
 
-      {/* Center section */}
-      <div className="flex items-center justify-center gap-4">
-        {pageTitle ? (
-          <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-            {pageTitle}
-          </h1>
-        ) : (
-          <div className="w-full grid grid-cols-3 gap-4">
-            {/* Map button (only on home page) */}
-            <div className="flex justify-end">
-              {isHomePage && (
-                <button
-                  onClick={handleMapClick}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors"
-                  title="View Map"
+      {/* Mobile Layout */}
+      <div className="md:hidden drop-shadow">
+        {/* Top row - Logo and controls */}
+        <div className="flex items-center justify-between px-4 py-2">
+          <Link 
+            to="/dashboard" 
+            className="flex items-center gap-2 hover:opacity-90 transition-opacity"
+            onClick={handleLogoClick}
+          >
+            <img src={WaypointLogo} alt="Waypoint" className="w-8 h-8" />
+            <h2 className="text-lg font-medium text-black dark:text-white">Waypoint</h2>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            {/* Sort Button */}
+            {onSortChange && (
+              <div className="relative">
+                <button 
+                  ref={sortButtonRef}
+                  onClick={() => setSortMenuOpen(!sortMenuOpen)} 
+                  className="flex items-center gap-1 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
+                  title={`Currently sorted by: ${getSortDisplayText(currentSortType)}`}
                 >
-                  <MdMap className="text-lg" />
-                  <span className="text-sm">Map</span>
+                  {getSortIcon(currentSortType)}
+                  <span className="text-xs hidden sm:inline">{getSortDisplayText(currentSortType)}</span>
                 </button>
-              )}
-            </div>
-            
+                
+                {renderSortDropdown()}
+              </div>
+            )}
+            <DarkModeToggle />
+            {userInfo && <ProfileInfo userInfo={userInfo} onLogout={onLogout} />}
+          </div>
+        </div>
+
+        {/* Second row - Search and navigation buttons */}
+        {!pageTitle && (
+          <div className="px-4 pb-3 space-y-3">
             {/* Search bar */}
-            <div className="w-full">
-              {onSearchNotes && (
+            {onSearchNotes && (
+              <div className="w-full">
                 <SearchBar
                   value={searchQuery}
                   onChange={({ target }) => {
@@ -212,46 +306,42 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
                   handleSearch={handleSearch}
                   onClearSearch={onClearSearch}
                 />
-              )}
-            </div>
+              </div>
+            )}
             
-            {/* Calendar button (only on home page) */}
-            <div className="flex justify-start">
-              {isHomePage && (
+            {/* Navigation buttons */}
+            {isHomePage && (
+              <div className="flex gap-2 justify-center">
+                <button
+                  onClick={handleMapClick}
+                  className="flex items-center gap-1.5 px-4 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors flex-1 justify-center"
+                  title="View Map"
+                >
+                  <MdMap className="text-lg" />
+                  <span className="text-sm">Map</span>
+                </button>
+                
                 <button
                   onClick={handleCalendarClick}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors"
+                  className="flex items-center gap-1.5 px-4 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors flex-1 justify-center"
                   title="View Calendar"
                 >
                   <MdCalendarMonth className="text-lg" />
                   <span className="text-sm">Calendar</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         )}
-      </div>
 
-      {/* Controls section */}
-      <div className="flex items-center gap-4 flex-shrink-0">
-        {/* Sort Button */}
-        {onSortChange && (
-          <div className="relative">
-            <button 
-              ref={sortButtonRef}
-              onClick={() => setSortMenuOpen(!sortMenuOpen)} 
-              className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2 rounded-md"
-              title={`Currently sorted by: ${getSortDisplayText(currentSortType)}`}
-            >
-              {getSortIcon(currentSortType)}
-              <span className="text-sm">{getSortDisplayText(currentSortType)}</span>
-            </button>
-            
-            {renderSortDropdown()}
+        {/* Page title for mobile */}
+        {pageTitle && (
+          <div className="px-4 pb-3">
+            <h1 className="text-xl font-bold text-slate-800 dark:text-white text-center">
+              {pageTitle}
+            </h1>
           </div>
         )}
-        <DarkModeToggle />
-        {userInfo && <ProfileInfo userInfo={userInfo} onLogout={onLogout} />}
       </div>
     </div>
   );

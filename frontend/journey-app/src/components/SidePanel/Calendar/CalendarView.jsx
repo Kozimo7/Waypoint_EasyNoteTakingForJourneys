@@ -690,27 +690,27 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
 
   const renderCalendarHeader = () => {
     return (
-      <div className="flex items-center justify-between mb-4 px-4">
+      <div className="flex items-center justify-between mb-3 px-2 sm:px-4">
         <button
           onClick={prevMonth}
-          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700"
+          className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 touch-manipulation"
         >
           <MdChevronLeft
-            size={24}
+            size={20}
             className="text-slate-600 dark:text-slate-300"
           />
         </button>
 
-        <div className="text-xl font-semibold dark:text-white">
+        <div className="text-lg sm:text-xl font-semibold dark:text-white text-center">
           {MONTHS[currentMonth.getMonth()]} {currentMonth.getFullYear()}
         </div>
 
         <button
           onClick={nextMonth}
-          className="p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700"
+          className="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 touch-manipulation"
         >
           <MdChevronRight
-            size={24}
+            size={20}
             className="text-slate-600 dark:text-slate-300"
           />
         </button>
@@ -1146,19 +1146,19 @@ const CalendarView = ({ content, fullWeatherResults = [], noteId }) => {
       <div className="bg-white dark:bg-slate-800 rounded-lg h-full flex flex-col relative">
         {renderCalendarHeader()}
 
-        <div className="px-2 pb-2 flex-1 overflow-y-auto">
+        <div className="px-3 pb-3 flex-1 overflow-y-auto">
           {renderDaysOfWeek()}
 
-          <div className="grid grid-cols-7 gap-1">{renderCalendarDays()}</div>
+          <div className="grid grid-cols-7 gap-1 mt-1">{renderCalendarDays()}</div>
         </div>
         
         {/* Add Event floating action button */}
         <button
           onClick={handleAddEventClick}
-          className="absolute bottom-4 right-4 p-3 rounded-full bg-primary text-white hover:bg-blue-600 shadow-lg flex items-center justify-center"
+          className="absolute bottom-3 right-3 p-2.5 rounded-full bg-primary text-white hover:bg-blue-600 shadow-lg flex items-center justify-center transition-colors"
           title="Import Calendar Event"
         >
-          <MdOutlineAdd size={24} />
+          <MdOutlineAdd size={18} />
         </button>
       </div>
 

@@ -36,8 +36,10 @@ const NotePage = () => {
   const [isPinned, setIsPinned] = useState(false);
   const [error, setError] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState("map");
+  const [activeTab, setActiveTab] = useState("note");
   const [showPreview, setShowPreview] = useState(false);
+  const [showTags, setShowTags] = useState(false);
+  const [showAttachments, setShowAttachments] = useState(false);
 
   // State for resizable panels
   const [splitPosition, setSplitPosition] = useState(60);
@@ -1562,7 +1564,425 @@ const NotePage = () => {
     <>
       <Navbar userInfo={userInfo} />
 
-      <div className="flex flex-col px-2 h-[calc(100vh-64px)] pt-5">
+      {/* Mobile Layout */}
+      <div className="md:hidden flex flex-col h-[calc(100vh-64px)]">
+        {/* Mobile Tabs - Always Visible */}
+        <div className="bg-white dark:bg-slate-800 mx-2 mt-2 rounded-lg shadow">
+          <div className="flex border-b dark:border-slate-700">
+            <button
+              className={`flex-1 py-2 text-center font-medium text-sm ${
+                activeTab === "note"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              onClick={() => setActiveTab("note")}
+            >
+              Note
+            </button>
+            <button
+              className={`flex-1 py-2 text-center font-medium text-sm ${
+                activeTab === "map"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              onClick={() => setActiveTab("map")}
+            >
+              Map
+            </button>
+            <button
+              className={`flex-1 py-2 text-center font-medium text-sm ${
+                activeTab === "calendar"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              onClick={() => setActiveTab("calendar")}
+            >
+              Calendar
+            </button>
+            <button
+              className={`flex-1 py-2 text-center font-medium text-sm ${
+                activeTab === "chat"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              onClick={() => setActiveTab("chat")}
+            >
+              Chat
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Content - Full Screen */}
+        <div className="flex-1 bg-white dark:bg-slate-800 mx-2 my-2 rounded-lg shadow overflow-hidden">
+          <div className="p-3 sm:p-4 h-full flex flex-col">
+            {/* Note Tab Content */}
+            {activeTab === "note" && (
+              <>
+                {/* Title Section */}
+                <div className="mb-2">
+                  <label className="input-label block mb-1 text-xs">TITLE</label>
+                  <input
+                    type="text"
+                    className="w-full text-lg sm:text-xl text-slate-950 dark:text-white outline-none bg-transparent border-b border-slate-200 dark:border-slate-700 pb-2"
+                    placeholder="Note title..."
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </div>
+
+                {/* Pin Toggle and Save Button */}
+                <div className="mb-2 flex items-center justify-between">
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="pinned"
+                      checked={isPinned}
+                      onChange={handlePinToggle}
+                      className="mr-2 cursor-pointer accent-primary"
+                    />
+                    <label
+                      htmlFor="pinned"
+                      className="text-sm cursor-pointer dark:text-white"
+                    >
+                      Pin this note
+                    </label>
+                  </div>
+                  <button
+                    className="flex items-center gap-1 px-2 py-1 bg-green-500 text-white text-xs rounded hover:bg-green-600 disabled:opacity-70"
+                    onClick={saveNote}
+                    disabled={isLoading}
+                  >
+                    <MdSave className="text-xs" />
+                    {isLoading ? "Saving..." : isEditMode ? "Update" : "Save"}
+                  </button>
+                </div>
+
+            {/* Content Section */}
+            <div className="flex-1 flex flex-col min-h-0">
+              <div className="flex items-center justify-between mb-2">
+                <label className="input-label text-xs">CONTENT</label>
+                <div className="flex gap-1">
+                  <button
+                    onClick={fetchAllWeatherData}
+                    disabled={isLoadingWeather}
+                    className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                      showWeather
+                        ? "bg-blue-500 text-white"
+                        : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {isLoadingWeather ? (
+                      <>
+                        <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500"></span>
+                        <span className="hidden sm:inline">Loading...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-3 w-3 sm:h-4 sm:w-4"
+                          viewBox="0 0 20 20"
+                          fill="currentColor"
+                        >
+                          <path d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" />
+                        </svg>
+                        <span className="hidden sm:inline">{showWeather ? "Hide Weather" : "Show Weather"}</span>
+                      </>
+                    )}
+                  </button>
+                  {activeTab === "map" && (
+                    <button
+                      onClick={fetchAllWeatherData}
+                      disabled={isLoadingWeather}
+                      className={`text-xs px-2 py-1 rounded flex items-center gap-1 ${
+                        showWeather
+                          ? "bg-blue-500 text-white"
+                          : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {isLoadingWeather ? (
+                        <>
+                          <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500"></span>
+                          <span className="hidden sm:inline">Loading...</span>
+                        </>
+                      ) : (
+                        <>
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="h-3 w-3 sm:h-4 sm:w-4"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                          >
+                            <path d="M5.5 16a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.977A4.5 4.5 0 1113.5 16h-8z" />
+                          </svg>
+                          <span className="hidden sm:inline">{showWeather ? "Hide Weather" : "Show Weather"}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setShowPreview(!showPreview);
+                      if (showPreview === true && showWeather === true) {
+                        setShowWeather(false);
+                      }
+                    }}
+                    className={`text-xs px-2 py-1 rounded ${
+                      showPreview
+                        ? "bg-blue-500 text-white"
+                        : "bg-slate-100 dark:bg-slate-600 text-slate-600 dark:text-slate-300"
+                    }`}
+                  >
+                    {showPreview ? "Edit" : "Preview"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Text Area / Preview */}
+              <div className="flex-1 min-h-0">
+                {showPreview ? (
+                  <div
+                    key={previewKey}
+                    className="w-full h-full text-sm text-slate-950 dark:text-white bg-slate-50 dark:bg-slate-700 p-3 rounded overflow-y-auto"
+                  >
+                    {renderHighlightedContent()}
+                  </div>
+                ) : (
+                  <>
+                    <textarea
+                      ref={textareaRef}
+                      className="w-full h-full text-sm text-slate-950 dark:text-white outline-none bg-slate-50 dark:bg-slate-700 p-3 rounded resize-none"
+                      placeholder="Write your note content here... Use @ for locations, ! for dates, and # for times"
+                      value={content}
+                      onChange={handleContentChange}
+                    />
+                    
+                    {/* Location suggestions and pickers */}
+                    {showLocationSuggestions && locationSuggestions.length > 0 && (
+                      <div className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto max-w-[90vw]"
+                        style={{
+                          top: `${cursorCoordinates.top}px`,
+                          left: `${Math.min(cursorCoordinates.left, window.innerWidth - 280)}px`,
+                          maxHeight: "150px",
+                          width: "250px",
+                        }}
+                      >
+                        {locationSuggestions.map((suggestion, index) => (
+                          <div
+                            key={suggestion.place_id || suggestion.id || `suggestion-${index}`}
+                            className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
+                            onClick={() => selectLocationSuggestion(suggestion)}
+                          >
+                            {suggestionType === "location" && <MdOutlineLocationOn className="mr-2 text-blue-500 flex-shrink-0" />}
+                            {suggestionType === "date" && <MdOutlineCalendarToday className="mr-2 text-orange-500 flex-shrink-0" />}
+                            {suggestionType === "time" && <MdOutlineAccessTime className="mr-2 text-green-500 flex-shrink-0" />}
+                            {suggestionType === "file" && <MdAttachFile className="mr-2 text-purple-500 flex-shrink-0" />}
+                            <span className="truncate text-sm">{suggestion.description || suggestion.id}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <DatePicker
+                      isOpen={showDatePicker}
+                      onSelect={handleDateSelect}
+                      onClose={() => setShowDatePicker(false)}
+                      position={cursorCoordinates}
+                    />
+
+                    <TimePicker
+                      isOpen={showTimePicker}
+                      onSelect={handleTimeSelect}
+                      onClose={() => setShowTimePicker(false)}
+                      position={cursorCoordinates}
+                    />
+                  </>
+                )}
+              </div>
+
+              {/* Tips */}
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-2 space-y-1">
+                <div>Tip: Type @ for locations, ! for dates, # for times, $ for files</div>
+              </div>
+            </div>
+
+            {/* Tags Section - Toggleable */}
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-2">
+                <label className="input-label text-xs">TAGS</label>
+                <button
+                  onClick={() => setShowTags(!showTags)}
+                  className="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                >
+                  {showTags ? "Hide Tags" : "Show Tags"}
+                  {tags.length > 0 && ` (${tags.length})`}
+                </button>
+              </div>
+              {showTags && (
+                <TagInput tags={tags} setTags={setTags} />
+              )}
+            </div>
+
+            {/* Attachments Section - Toggleable */}
+            <div className="mt-3">
+              <div className="flex items-center justify-between mb-2">
+                <label className="input-label text-xs">
+                  ATTACHMENTS
+                  {(attachments.length > 0 || pendingAttachments.length > 0) &&
+                    ` (${attachments.filter(att => !pendingAttachmentDeletes.includes(att.fileId)).length + pendingAttachments.length})`}
+                </label>
+                <button
+                  onClick={() => setShowAttachments(!showAttachments)}
+                  className="text-xs px-2 py-1 rounded bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
+                >
+                  {showAttachments ? "Hide Attachments" : "Show Attachments"}
+                </button>
+              </div>
+              {showAttachments && (
+                <div className="space-y-2">
+                  <button
+                    onClick={handleAddAttachmentClick}
+                    disabled={isUploading}
+                    className="flex items-center gap-1 text-xs px-2 py-1.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded disabled:opacity-50 w-full justify-center"
+                  >
+                    {isUploading ? (
+                      <>
+                        <span className="inline-block animate-spin rounded-full h-3 w-3 border-t-2 border-b-2 border-blue-500"></span>
+                        Uploading...
+                      </>
+                    ) : (
+                      <>
+                        <MdAttachFile className="text-sm" />
+                        Add Files
+                      </>
+                    )}
+                  </button>
+                  
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    multiple
+                    accept="image/*,application/pdf"
+                    onChange={handleFileChange}
+                    style={{ display: "none" }}
+                  />
+                  
+                  {/* Display Attachments */}
+                  {(attachments.length > 0 || pendingAttachments.length > 0) && (
+                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                      {attachments.map((att) => {
+                        const isMarkedForDeletion = pendingAttachmentDeletes.includes(att.fileId);
+                        return (
+                          <div
+                            key={att.fileId}
+                            className={`flex items-center gap-1.5 text-xs px-2 py-1 rounded cursor-pointer max-w-[120px] ${
+                              isMarkedForDeletion 
+                                ? "bg-red-100 dark:bg-red-900/30 opacity-60" 
+                                : "bg-slate-100 dark:bg-slate-600"
+                            }`}
+                          >
+                            {att.contentType?.startsWith("image/") ? (
+                              <MdImage className="text-blue-500 flex-shrink-0 text-xs" />
+                            ) : att.contentType === "application/pdf" ? (
+                              <MdPictureAsPdf className="text-red-500 flex-shrink-0 text-xs" />
+                            ) : (
+                              <MdAttachFile className="flex-shrink-0 text-xs" />
+                            )}
+                            <span
+                              className="truncate text-xs"
+                              onClick={() => !isMarkedForDeletion && handleViewAttachment(att)}
+                            >
+                              {att.filename}
+                            </span>
+                            {isEditMode && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  isMarkedForDeletion
+                                    ? setPendingAttachmentDeletes((prev) => prev.filter(id => id !== att.fileId))
+                                    : handleDeleteAttachment(att.fileId, false);
+                                }}
+                                className="text-red-500 hover:text-red-700 flex-shrink-0"
+                              >
+                                <MdClose className="text-xs" />
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                      {pendingAttachments.map((att) => (
+                        <div
+                          key={att.tempId}
+                          className="flex items-center gap-1.5 text-xs px-2 py-1 bg-blue-100 dark:bg-blue-900/30 rounded max-w-[120px]"
+                        >
+                          {att.file.type.startsWith("image/") ? (
+                            <MdImage className="text-blue-500 flex-shrink-0 text-xs" />
+                          ) : att.file.type === "application/pdf" ? (
+                            <MdPictureAsPdf className="text-red-500 flex-shrink-0 text-xs" />
+                          ) : (
+                            <MdAttachFile className="flex-shrink-0 text-xs" />
+                          )}
+                          <span className="truncate text-xs">{att.file.name}</span>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteAttachment(att.tempId, true);
+                            }}
+                            className="text-red-500 hover:text-red-700 flex-shrink-0"
+                          >
+                            <MdClose className="text-xs" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {error && <p className="text-red-500 text-sm mt-3">{error}</p>}
+            </>
+            )}
+
+            {/* Map Tab Content */}
+            {activeTab === "map" && (
+              <div className="h-full">
+                <MapView
+                  ref={mapViewRef}
+                  content={content}
+                  onLocationClick={handleLocationClick}
+                  onRouteChange={handleRouteChange}
+                />
+              </div>
+            )}
+
+            {/* Calendar Tab Content */}
+            {activeTab === "calendar" && (
+              <div className="h-full">
+                <CalendarView
+                  content={content}
+                  weatherData={weatherData}
+                  fullWeatherResults={fullWeatherResults}
+                  noteId={id}
+                />
+              </div>
+            )}
+
+            {/* Chat Tab Content */}
+            {activeTab === "chat" && (
+              <div className="h-full">
+                <ChatView 
+                  onExportToNote={handleExportToChatResponse} 
+                  noteId={id !== 'new' ? id : 'new-note'} 
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Layout */}
+      <div className="hidden md:flex flex-col px-2 h-[calc(100vh-64px)] pt-5">
         <div
           ref={splitPaneRef}
           className="flex flex-1 bg-white dark:bg-slate-800 mx-4 mb-3 rounded-lg shadow overflow-hidden"
@@ -1587,13 +2007,13 @@ const NotePage = () => {
                 <div className="mt-4 flex items-center">
                   <input
                     type="checkbox"
-                    id="pinned"
+                    id="pinned-desktop"
                     checked={isPinned}
                     onChange={handlePinToggle}
                     className="mr-2 cursor-pointer accent-primary"
                   />
                   <label
-                    htmlFor="pinned"
+                    htmlFor="pinned-desktop"
                     className="text-sm cursor-pointer dark:text-white"
                   >
                     Pin this note
@@ -1989,7 +2409,7 @@ const NotePage = () => {
         </div>
       </div>
 
-      <div className="fixed top-8 right-8 z-50">
+      <div className="fixed top-4 sm:top-8 right-2 sm:right-8 z-50 max-w-[calc(100vw-1rem)]">
         <Toast
           isShown={showToastMsg.isShown}
           message={showToastMsg.message}

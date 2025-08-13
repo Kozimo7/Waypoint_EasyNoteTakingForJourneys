@@ -160,20 +160,20 @@ const NoteCard = ({
 
   return (
     <div
-      className={`border rounded p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[280px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border}`}
+      className={`border rounded p-3 sm:p-5 hover:shadow-xl transition-all ease-in-out cursor-pointer h-[240px] sm:h-[280px] flex flex-col ${colors[colorIndex].bg} ${colors[colorIndex].border} touch-manipulation`}
       onClick={handleCardClick}
     >
       {/* Card Header */}
       <div className="flex items-center justify-between">
-        <div className="overflow-hidden">
-          <h6 className="text-base font-medium dark:text-white truncate">{title}</h6>
-          <span className="text-sm text-slate-500 dark:text-slate-400">
+        <div className="overflow-hidden flex-1 mr-2">
+          <h6 className="text-sm sm:text-base font-medium dark:text-white truncate">{title}</h6>
+          <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             Last modified: {moment(date).format("Do MMM YYYY")}
           </span>
         </div>
 
         <MdOutlinePushPin
-          className={`text-xl icon-btn flex-shrink-0 ${
+          className={`text-base sm:text-lg icon-btn flex-shrink-0 touch-manipulation transition-colors ${
             isPinned
               ? "text-primary dark:text-primary"
               : "text-slate-400/75 dark:text-slate-400"
@@ -185,7 +185,7 @@ const NoteCard = ({
 
       {/* Card Content  */}
       <p 
-        className="text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow overflow-y-auto overflow-x-hidden max-h-[120px] break-words"
+        className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 flex-grow overflow-y-auto overflow-x-hidden max-h-[90px] sm:max-h-[120px] break-words"
         dangerouslySetInnerHTML={{ __html: getCleanContent(content) }}
       />
 
@@ -194,70 +194,68 @@ const NoteCard = ({
         {/* Tags section */}
         {tags && tags.length > 0 && (
           <div className="flex flex-wrap gap-1 overflow-hidden mb-2">
-            {tags.slice(0, 3).map((tag, index) => (
+            {tags.slice(0, 2).map((tag, index) => (
               <span 
                 key={index}
                 onClick={(e) => {
                   e.stopPropagation();
                   onTagClick(tag);
                 }}
-                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer truncate max-w-[100px]"
+                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded hover:bg-slate-300 dark:hover:bg-slate-600 cursor-pointer truncate max-w-[80px] sm:max-w-[100px] touch-manipulation"
                 title={tag}
                 data-ignore-card-click="true"
               >
-                #{tag.length > 15 ? tag.substring(0, 15) + '...' : tag}
+                #{tag.length > 10 ? tag.substring(0, 10) + '...' : tag}
               </span>
             ))}
-            {tags.length > 3 && (
+            {tags.length > 2 && (
               <span 
-                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded cursor-pointer"
-                title={tags.slice(3).join(', ')}
+                className="bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs px-2 py-1 rounded cursor-pointer touch-manipulation"
+                title={tags.slice(2).join(', ')}
                 data-ignore-card-click="true"
               >
-                +{tags.length - 3}
+                +{tags.length - 2}
               </span>
             )}
           </div>
         )}
 
         {/* Icons and actions row */}
-        <div className="flex items-center justify-between pt-2">
-          <div className="flex items-center gap-2 mr-2 flex-shrink-0">
-            {/* Calendar events indicator */}
-            {events && events.length > 0 && (
-              <div className="relative" title={`${events.length} event${events.length !== 1 ? 's' : ''}`}>
-                <MdOutlineEvent 
-                  className="text-xl text-green-500/85 dark:text-green-500"
-                />
-                {events.length > 1 && (
-                  <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                    {events.length}
-                  </span>
-                )}
-              </div>
-            )}
-            
-            {/* Attachment indicator */}
-            {attachments && attachments.length > 0 && (
-              <div className="relative" title={`${attachments.length} attachment${attachments.length !== 1 ? 's' : ''}`}>
-                <MdAttachFile 
-                  className="text-xl text-slate-500/85 dark:text-slate-400"
-                />
-                {attachments.length > 1 && (
-                  <span className="absolute -top-2 -right-2 bg-primary text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">
-                    {attachments.length}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 flex-shrink-0" data-ignore-card-click="true">
+        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center gap-1.5 sm:gap-2 mr-2 flex-shrink-0">
+          {/* Calendar events indicator */}
+          {events && events.length > 0 && (
+            <div className="relative" title={`${events.length} event${events.length !== 1 ? 's' : ''}`}>
+              <MdOutlineEvent 
+                className="text-base sm:text-lg text-green-500/85 dark:text-green-500"
+              />
+              {events.length > 1 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-primary text-white text-xs rounded-full w-3.5 h-3.5 flex items-center justify-center text-[10px]">
+                  {events.length}
+                </span>
+              )}
+            </div>
+          )}
+          
+          {/* Attachment indicator */}
+          {attachments && attachments.length > 0 && (
+            <div className="relative" title={`${attachments.length} attachment${attachments.length !== 1 ? 's' : ''}`}>
+              <MdAttachFile 
+                className="text-base sm:text-lg text-slate-500/85 dark:text-slate-400"
+              />
+              {attachments.length > 1 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-primary text-white text-xs rounded-full w-3.5 h-3.5 flex items-center justify-center text-[10px]">
+                  {attachments.length}
+                </span>
+              )}
+            </div>
+          )}
+        </div>          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0" data-ignore-card-click="true">
             {/* Color picker button */}
             <div className="relative">
               <MdColorLens
                 ref={colorButtonRef}
-                className="text-xl icon-btn text-orange-500/85 hover:text-orange-600/85 dark:hover:text-orange-600 dark:text-orange-400"
+                className="text-base sm:text-lg icon-btn text-orange-500/75 hover:text-orange-600 dark:hover:text-orange-500 dark:text-orange-400/75 touch-manipulation transition-colors"
                 onClick={() => setShowColorPalette(!showColorPalette)}
                 data-ignore-card-click="true"
               />
@@ -265,19 +263,19 @@ const NoteCard = ({
               {showColorPalette && (
                 <div 
                   ref={colorPaletteRef}
-                  className="absolute right-0 bottom-8 z-10 bg-white dark:bg-slate-800 shadow-lg rounded-md border dark:border-slate-600 p-2 w-48"
+                  className="absolute right-0 bottom-8 z-10 bg-white dark:bg-slate-800 shadow-xl rounded-lg border dark:border-slate-600 p-3 w-40 sm:w-44"
                 >
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-5 gap-1.5">
                     {colors.map((color, index) => (
                       <div
                         key={index}
-                        className={`h-6 w-6 rounded-full cursor-pointer border border-slate-300 dark:border-slate-500 ${
+                        className={`h-4 w-4 sm:h-5 sm:w-5 rounded-full cursor-pointer border-2 border-slate-300 dark:border-slate-500 hover:scale-110 transition-transform ${
                           color.bg
                         } ${
                           index === colorIndex
-                            ? "ring-2 ring-primary ring-offset-1"
+                            ? "ring-2 ring-primary ring-offset-1 scale-110"
                             : ""
-                        }`}
+                        } touch-manipulation`}
                         onClick={() => handleColorClick(index)}
                         title={color.name}
                       ></div>
@@ -289,7 +287,7 @@ const NoteCard = ({
 
             {/* Delete button */}
             <MdDelete
-              className="text-xl icon-btn text-red-500/85 hover:text-red-700/85 dark:hover:text-red-600 dark:text-red-400"
+              className="text-base sm:text-lg icon-btn text-red-500/75 hover:text-red-600 dark:hover:text-red-500 dark:text-red-400/75 touch-manipulation transition-colors"
               onClick={onDelete}
               data-ignore-card-click="true"
             />

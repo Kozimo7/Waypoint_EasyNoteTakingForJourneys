@@ -294,9 +294,9 @@ const sortNotes = (notes, type) => {
         currentSortType={sortType}
       />
 
-      <div className="container mx-auto px-4">
+      <div className="container mx-auto px-3 sm:px-4 lg:px-6">
         {allNotes.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 mt-4 sm:mt-6 lg:mt-8 pb-20 sm:pb-8">
             {allNotes.map((item) => (
               <NoteCard
                 key={item._id}
@@ -318,26 +318,28 @@ const sortNotes = (notes, type) => {
             ))}
           </div>
         ) : (
-          <EmptyCard
-            imgSrc={isSearch ? noDataImg : AddNotesImg}
-            message={
-              isSearch
-                ? `No notes found matching your search query.`
-                : `You don't have any notes yet. Click on the '+' button to add a new note.`
-            }
-          />
+          <div className="pb-20 sm:pb-8">
+            <EmptyCard
+              imgSrc={isSearch ? noDataImg : AddNotesImg}
+              message={
+                isSearch
+                  ? `No notes found matching your search query.`
+                  : `You don't have any notes yet. Click on the '+' button to add a new note.`
+              }
+            />
+          </div>
         )}
       </div>
 
       <button
-        className="w-16 h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 fixed right-10 bottom-10 shadow-lg"
+        className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 fixed right-4 sm:right-6 lg:right-10 bottom-4 sm:bottom-6 lg:bottom-10 shadow-lg z-40"
         onClick={() => navigate("/note/new")}
       >
-        <MdAdd className="text-white text-[32px]" />
+        <MdAdd className="text-white text-[28px] sm:text-[32px]" />
       </button>
 
       {/* Toast notification */}
-      <div className="fixed top-14 right-4 z-50">
+      <div className="fixed top-16 sm:top-14 right-2 sm:right-4 z-50 max-w-[calc(100vw-1rem)] sm:max-w-none">
         <Toast
           isShown={showToastMsg.isShown}
           message={showToastMsg.message}

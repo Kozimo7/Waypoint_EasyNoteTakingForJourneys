@@ -1304,7 +1304,7 @@ export const MapView = forwardRef(
                   )}
                   <button
                     onClick={() => onLocationClick(selectedMarker)}
-                    className="mt-2 text-xs bg-primary text-white px-2 py-1 rounded hover:bg-blue-600 w-full"
+                    className="mt-1 text-xxs bg-primary text-white px-1.5 py-0.5 rounded hover:bg-blue-600 w-full"
                   >
                     View details
                   </button>
@@ -1448,7 +1448,7 @@ export const MapView = forwardRef(
                       disabled={
                         multipleRouteData.length > 0 || routeData !== null
                       }
-                      className={`text-xs px-4 py-1.5 rounded-full flex items-center gap-1 self-center transition-all
+                      className={`text-xxs px-2 py-0.5 rounded-full flex items-center gap-1 self-center transition-all
                     ${
                       showAllLocations
                         ? "bg-primary hover:bg-blue-700 text-white shadow-md shadow-primary/20"
@@ -1498,7 +1498,7 @@ export const MapView = forwardRef(
                     {multipleRouteData.length > 0 || routeData ? (
                       <button
                         onClick={clearRoute}
-                        className="text-xs px-3 py-2 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                        className="text-xxs px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
                       >
                         Clear Route
                       </button>
@@ -1508,7 +1508,7 @@ export const MapView = forwardRef(
                         <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
                           <button
                             onClick={() => setTravelMode("DRIVING")}
-                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
                               travelMode === "DRIVING"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1517,7 +1517,7 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-3.5 w-3.5 mr-1.5"
+                              className="h-2.5 w-2.5 mr-1"
                               viewBox="0 0 512 512"
                               fill="currentColor"
                             >
@@ -1527,7 +1527,7 @@ export const MapView = forwardRef(
                           </button>
                           <button
                             onClick={() => setTravelMode("TRANSIT")}
-                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
                               travelMode === "TRANSIT"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1536,7 +1536,7 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-3.5 w-3.5 mr-1.5"
+                              className="h-2.5 w-2.5 mr-1"
                               viewBox="0 0 24 24"
                               fill="currentColor"
                             >
@@ -1546,7 +1546,7 @@ export const MapView = forwardRef(
                           </button>
                           <button
                             onClick={() => setTravelMode("WALKING")}
-                            className={`flex items-center justify-start text-xs px-3 py-1.5 transition-colors ${
+                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
                               travelMode === "WALKING"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1555,7 +1555,7 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-3.5 w-3.5 mr-1.5"
+                              className="h-2.5 w-2.5 mr-1"
                               viewBox="0 0 24 24"
                               fill="currentColor"
                             >
@@ -1570,9 +1570,9 @@ export const MapView = forwardRef(
                           <button
                             onClick={calculateRouteForLocations}
                             disabled={isCalculatingRoute}
-                            className="flex items-center justify-center gap-1 text-xs h-full px-2 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
+                            className="flex items-center justify-center gap-1 text-xxs h-full px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
                           >
-                            <MdDirections className="text-sm" />
+                            <MdDirections className="text-xs" />
                             <span className="whitespace-nowrap">
                               {isCalculatingRoute ? (
                                 "Calculating..."
@@ -1581,7 +1581,7 @@ export const MapView = forwardRef(
                                   {travelMode === "DRIVING" ? (
                                     <svg
                                       xmlns="http://www.w3.org/2000/svg"
-                                      className="h-3.5 w-3.5 mr-1 inline-block"
+                                      className="h-2.5 w-2.5 mr-1 inline-block"
                                       viewBox="0 0 512 512"
                                       fill="currentColor"
                                     >
@@ -1621,11 +1621,11 @@ export const MapView = forwardRef(
                               disabled={
                                 currentDayIndex <= 0 || isCalculatingRoute
                               }
-                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                              className="flex items-center px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xxs"
                             >
                               ◀
                             </button>
-                            <span className="px-2 py-1 bg-slate-50 dark:bg-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                            <span className="px-1.5 py-0.5 bg-slate-50 dark:bg-slate-800 text-xxs text-slate-600 dark:text-slate-300">
                               {days[currentDayIndex]?.date || "All days"}
                             </span>
                             <button
@@ -1634,7 +1634,7 @@ export const MapView = forwardRef(
                                 currentDayIndex >= days.length - 1 ||
                                 isCalculatingRoute
                               }
-                              className="flex items-center px-2 py-1 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50"
+                              className="flex items-center px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xxs"
                             >
                               ▶
                             </button>

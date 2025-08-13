@@ -45,28 +45,28 @@ const ProfileInfo = ({ userInfo, onLogout }) => {
     return ReactDOM.createPortal(
       <div 
         ref={dropdownRef}
-        className="fixed p-5 w-72 bg-white dark:bg-slate-800 dark:border-slate-700 border rounded-md shadow-lg"
+        className="fixed p-4 sm:p-5 w-64 sm:w-72 bg-white dark:bg-slate-800 dark:border-slate-700 border rounded-md shadow-lg"
         style={{
           top: `${dropdownPosition.top + 5}px`,
           right: `${dropdownPosition.right}px`,
           zIndex: 99999
         }}
       >
-        <div className="flex flex-col items-center mb-5">
-          <div className="w-14 h-14 mb-2 rounded-full bg-primary text-white dark:bg-blue-600 flex items-center justify-center">
-            <span className="text-xl font-medium">{initials}</span>
+        <div className="flex flex-col items-center mb-4 sm:mb-5">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 mb-2 rounded-full bg-primary text-white dark:bg-blue-600 flex items-center justify-center">
+            <span className="text-lg sm:text-xl font-medium">{initials}</span>
           </div>
 
-          <h6 className="text-center font-medium dark:text-white">
+          <h6 className="text-center font-medium dark:text-white text-sm sm:text-base">
             {userInfo?.fullName}
           </h6>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-xs text-slate-500 dark:text-slate-400 text-center break-all">
             {userInfo?.email}
           </span>
         </div>
 
         <button
-          className="w-full flex items-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-700 dark:text-white dark:hover:bg-slate-600 rounded hover:bg-slate-200"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 sm:py-2 bg-slate-100 dark:bg-slate-700 dark:text-white dark:hover:bg-slate-600 rounded hover:bg-slate-200 text-sm sm:text-base touch-manipulation"
           onClick={onLogout}
         >
           <MdLogout /> Logout

@@ -15,21 +15,21 @@ const SearchBar = ({ value, onChange, handleSearch, onClearSearch }) => {
   };
 
   return (
-    <div className="w-82 flex items-center px-4 bg-slate-100 dark:bg-slate-700 rounded-md">
+    <div className="w-full flex items-center px-3 sm:px-4 bg-slate-100 dark:bg-slate-700 rounded-md">
       <FaMagnifyingGlass
-        className="text-slate-400 dark:text-slate-300 mr-2"
+        className="text-slate-400 dark:text-slate-300 mr-2 flex-shrink-0"
       />
       <input
         type="text"
         placeholder="Search notes"
-        className="w-full text-sm bg-transparent dark:text-white py-3 outline-none"
+        className="w-full text-sm bg-transparent dark:text-white py-2.5 sm:py-3 outline-none"
         value={value}
         onChange={handleInputChange}
       />
 
       {value && (
         <IoMdClose
-          className="text-xl text-slate-500 dark:text-slate-300 cursor-pointer hover:text-black dark:hover:text-white"
+          className="text-lg sm:text-xl text-slate-500 dark:text-slate-300 cursor-pointer hover:text-black dark:hover:text-white flex-shrink-0 ml-2"
           onClick={onClearSearch}
         />
       )}
