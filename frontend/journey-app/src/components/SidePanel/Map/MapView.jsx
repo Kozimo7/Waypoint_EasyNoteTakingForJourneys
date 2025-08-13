@@ -152,6 +152,7 @@ export const MapView = forwardRef(
     const [stableMultipleRouteData, setStableMultipleRouteData] = useState([]);
     const [showAllLocations, setShowAllLocations] = useState(false);
     const [noteMarkers, setNoteMarkers] = useState([]);
+    const [showMapTools, setShowMapTools] = useState(true);
 
     useImperativeHandle(ref, () => ({
       highlightLocation: (location) => {
@@ -1304,7 +1305,7 @@ export const MapView = forwardRef(
                   )}
                   <button
                     onClick={() => onLocationClick(selectedMarker)}
-                    className="mt-1 text-xxs bg-primary text-white px-1.5 py-0.5 rounded hover:bg-blue-600 w-full"
+                    className="mt-1 text-xs sm:text-xxs bg-primary text-white px-2 py-1 sm:px-1.5 sm:py-0.5 rounded hover:bg-blue-600 w-full"
                   >
                     View details
                   </button>
@@ -1415,8 +1416,26 @@ export const MapView = forwardRef(
           </GoogleMap>
         </div>
 
+        {/* Toggle button for mobile - only show on small screens */}
+        <div className="sm:hidden fixed bottom-4 right-4 z-50">
+          <button
+            onClick={() => setShowMapTools(!showMapTools)}
+            className="w-10 h-10 bg-primary text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-600 transition-colors"
+            title={showMapTools ? "Hide map tools" : "Show map tools"}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className={`h-5 w-5 transition-transform ${showMapTools ? 'rotate-180' : ''}`}
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
+
         {/* Only render locations list if hideLocationsList is false */}
-        {!hideLocationsList && locations.length > 0 && (
+        {!hideLocationsList && locations.length > 0 && (showMapTools || window.innerWidth >= 640) && (
           <div className="mt-4 bg-white dark:bg-slate-700 rounded-lg overflow-hidden shadow">
             <div className="p-3 bg-slate-50 dark:bg-slate-600 border-b dark:border-slate-500 flex flex-col gap-2">
               <div className="flex justify-between items-center">
@@ -1448,7 +1467,7 @@ export const MapView = forwardRef(
                       disabled={
                         multipleRouteData.length > 0 || routeData !== null
                       }
-                      className={`text-xxs px-2 py-0.5 rounded-full flex items-center gap-1 self-center transition-all
+                      className={`text-xs sm:text-xxs px-2 py-1 sm:px-2 sm:py-0.5 rounded-full flex items-center gap-1 self-center transition-all
                     ${
                       showAllLocations
                         ? "bg-primary hover:bg-blue-700 text-white shadow-md shadow-primary/20"
@@ -1463,7 +1482,7 @@ export const MapView = forwardRef(
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className={`h-3.5 w-3.5 transition-transform ${
+                        className={`h-3.5 w-3.5 sm:h-3.5 sm:w-3.5 transition-transform ${
                           showAllLocations ? "rotate-180" : ""
                         }`}
                         viewBox="0 0 20 20"
@@ -1475,9 +1494,14 @@ export const MapView = forwardRef(
                           clipRule="evenodd"
                         />
                       </svg>
-                      {showAllLocations
-                        ? "Show Current Day Only"
-                        : "Show All Locations"}
+                      <span className="hidden sm:inline">
+                        {showAllLocations
+                          ? "Show Current Day Only"
+                          : "Show All Locations"}
+                      </span>
+                      <span className="sm:hidden">
+                        {showAllLocations ? "Day" : "All"}
+                      </span>
 
                       {(multipleRouteData.length > 0 || routeData !== null) && (
                         <span className="ml-1 text-xs opacity-80">
@@ -1498,17 +1522,17 @@ export const MapView = forwardRef(
                     {multipleRouteData.length > 0 || routeData ? (
                       <button
                         onClick={clearRoute}
-                        className="text-xxs px-1.5 py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
+                        className="text-xs sm:text-xxs px-2 py-1 sm:px-1.5 sm:py-0.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600"
                       >
                         Clear Route
                       </button>
                     ) : (
-                      <div className="flex gap-2">
-                        {/* Transportation mode selection */}
-                        <div className="flex flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
+                      <div className="flex flex-col sm:flex-row gap-1 sm:gap-2 items-center sm:items-start">
+                        {/* Transportation mode selection - horizontal on mobile, vertical on desktop */}
+                        <div className="flex sm:flex-col bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden justify-center sm:justify-start">
                           <button
                             onClick={() => setTravelMode("DRIVING")}
-                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
+                            className={`flex items-center justify-center sm:justify-start text-xs sm:text-xxs px-1.5 py-1 sm:px-1.5 sm:py-0.5 transition-colors ${
                               travelMode === "DRIVING"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1517,17 +1541,17 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-2.5 w-2.5 mr-1"
+                              className="h-3 w-3 sm:h-2.5 sm:w-2.5 sm:mr-1"
                               viewBox="0 0 512 512"
                               fill="currentColor"
                             >
                               <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
                             </svg>
-                            Car
+                            <span className="hidden sm:inline">Car</span>
                           </button>
                           <button
                             onClick={() => setTravelMode("TRANSIT")}
-                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
+                            className={`flex items-center justify-center sm:justify-start text-xs sm:text-xxs px-1.5 py-1 sm:px-1.5 sm:py-0.5 transition-colors ${
                               travelMode === "TRANSIT"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1536,17 +1560,17 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-2.5 w-2.5 mr-1"
+                              className="h-3 w-3 sm:h-2.5 sm:w-2.5 sm:mr-1"
                               viewBox="0 0 24 24"
                               fill="currentColor"
                             >
                               <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
                             </svg>
-                            Transit
+                            <span className="hidden sm:inline">Transit</span>
                           </button>
                           <button
                             onClick={() => setTravelMode("WALKING")}
-                            className={`flex items-center justify-start text-xxs px-1.5 py-0.5 transition-colors ${
+                            className={`flex items-center justify-center sm:justify-start text-xs sm:text-xxs px-1.5 py-1 sm:px-1.5 sm:py-0.5 transition-colors ${
                               travelMode === "WALKING"
                                 ? "bg-green-100 hover:bg-green-200 dark:bg-green-900/30 text-green-700 dark:text-green-400"
                                 : "text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -1555,91 +1579,93 @@ export const MapView = forwardRef(
                           >
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
-                              className="h-2.5 w-2.5 mr-1"
+                              className="h-3 w-3 sm:h-2.5 sm:w-2.5 sm:mr-1"
                               viewBox="0 0 24 24"
                               fill="currentColor"
                             >
                               <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
                             </svg>
-                            Walk
+                            <span className="hidden sm:inline">Walk</span>
                           </button>
                         </div>
 
-                        <div className="flex flex-col">
+                        <div className="flex gap-1 sm:gap-2">
                           {/* Create Route button */}
-                          <button
-                            onClick={calculateRouteForLocations}
-                            disabled={isCalculatingRoute}
-                            className="flex items-center justify-center gap-1 text-xxs h-full px-1.5 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
-                          >
-                            <MdDirections className="text-xs" />
-                            <span className="whitespace-nowrap">
-                              {isCalculatingRoute ? (
-                                "Calculating..."
-                              ) : (
-                                <>
-                                  {travelMode === "DRIVING" ? (
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      className="h-2.5 w-2.5 mr-1 inline-block"
-                                      viewBox="0 0 512 512"
-                                      fill="currentColor"
-                                    >
-                                      <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
-                                    </svg>
-                                  ) : travelMode === "TRANSIT" ? (
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      className="h-3.5 w-3.5 mr-1 inline-block"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                    >
-                                      <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
-                                    </svg>
-                                  ) : (
-                                    <svg
-                                      xmlns="http://www.w3.org/2000/svg"
-                                      className="h-3.5 w-3.5 mr-1 inline-block"
-                                      viewBox="0 0 24 24"
-                                      fill="currentColor"
-                                    >
-                                      <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
-                                    </svg>
-                                  )}
-                                  Route
-                                </>
-                              )}
-                            </span>
-                          </button>
-                        </div>
-
-                        {/* Day navigation */}
-                        {days.length > 1 && (
-                          <div className="flex items-center">
+                          <div className="flex flex-col">
                             <button
-                              onClick={goToPreviousDay}
-                              disabled={
-                                currentDayIndex <= 0 || isCalculatingRoute
-                              }
-                              className="flex items-center px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xxs"
+                              onClick={calculateRouteForLocations}
+                              disabled={isCalculatingRoute}
+                              className="flex items-center justify-center gap-1 text-xs sm:text-xxs h-full px-2 py-1 sm:px-1.5 sm:py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 rounded hover:bg-green-200 dark:hover:bg-green-800/40 disabled:opacity-50"
                             >
-                              ◀
-                            </button>
-                            <span className="px-1.5 py-0.5 bg-slate-50 dark:bg-slate-800 text-xxs text-slate-600 dark:text-slate-300">
-                              {days[currentDayIndex]?.date || "All days"}
-                            </span>
-                            <button
-                              onClick={goToNextDay}
-                              disabled={
-                                currentDayIndex >= days.length - 1 ||
-                                isCalculatingRoute
-                              }
-                              className="flex items-center px-1.5 py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xxs"
-                            >
-                              ▶
+                              <MdDirections className="text-sm sm:text-xs" />
+                              <span className="whitespace-nowrap">
+                                {isCalculatingRoute ? (
+                                  "Calculating..."
+                                ) : (
+                                  <>
+                                    {travelMode === "DRIVING" ? (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        className="h-3 w-3 sm:h-2.5 sm:w-2.5 mr-1 inline-block"
+                                        viewBox="0 0 512 512"
+                                        fill="currentColor"
+                                      >
+                                        <path d="M499.99 176h-59.87l-16.64-41.6C406.38 91.63 365.57 64 319.5 64h-127c-46.06 0-86.88 27.63-103.99 70.4L71.87 176H12.01C4.2 176-1.53 183.34.37 190.91l6 24C7.7 220.25 12.5 224 18.01 224h20.07C24.65 235.73 16 252.78 16 272v48c0 16.12 6.16 30.67 16 41.93V416c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-32h256v32c0 17.67 14.33 32 32 32h32c17.67 0 32-14.33 32-32v-54.07c9.84-11.25 16-25.8 16-41.93v-48c0-19.22-8.65-36.27-22.07-48H494c5.51 0 10.31-3.75 11.64-9.09l6-24c1.89-7.57-3.84-14.91-11.65-14.91zm-352.06-17.83c7.29-18.22 24.94-30.17 44.57-30.17h127c19.63 0 37.28 11.95 44.57 30.17L384 208H128l19.93-49.83zM96 319.8c-19.2 0-32-12.76-32-31.9S76.8 256 96 256s48 28.71 48 47.85-28.8 15.95-48 15.95zm320 0c-19.2 0-48 3.19-48-15.95S396.8 256 416 256s32 12.76 32 31.9-12.8 31.9-32 31.9z" />
+                                      </svg>
+                                    ) : travelMode === "TRANSIT" ? (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        className="h-4 w-4 sm:h-3.5 sm:w-3.5 mr-1 inline-block"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                      >
+                                        <path d="M12 2c-4.42 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-3.58-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-1.12 1.5-2.5 1.5zm1.5-6h-5V6h5v5z" />
+                                      </svg>
+                                    ) : (
+                                      <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        className="h-4 w-4 sm:h-3.5 sm:w-3.5 mr-1 inline-block"
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                      >
+                                        <path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7" />
+                                      </svg>
+                                    )}
+                                    Route
+                                  </>
+                                )}
+                              </span>
                             </button>
                           </div>
-                        )}
+
+                          {/* Day navigation */}
+                          {days.length > 1 && (
+                            <div className="flex items-center">
+                              <button
+                                onClick={goToPreviousDay}
+                                disabled={
+                                  currentDayIndex <= 0 || isCalculatingRoute
+                                }
+                                className="flex items-center px-1.5 py-1 sm:px-1.5 sm:py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-l hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xs sm:text-xxs"
+                              >
+                                ◀
+                              </button>
+                              <span className="px-1.5 py-1 sm:px-1.5 sm:py-0.5 bg-slate-50 dark:bg-slate-800 text-xs sm:text-xxs text-slate-600 dark:text-slate-300 text-center min-w-[60px] sm:min-w-[80px]">
+                                {days[currentDayIndex]?.date || "All days"}
+                              </span>
+                              <button
+                                onClick={goToNextDay}
+                                disabled={
+                                  currentDayIndex >= days.length - 1 ||
+                                  isCalculatingRoute
+                                }
+                                className="flex items-center px-1.5 py-1 sm:px-1.5 sm:py-0.5 bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-r hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xs sm:text-xxs"
+                              >
+                                ▶
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1656,7 +1682,7 @@ export const MapView = forwardRef(
                       {routeInfo.total.mode === "DRIVING" ? (
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
-                          className="h-3.5 w-3.5 mr-1 inline-block"
+                          className="h-4 w-4 sm:h-3.5 sm:w-3.5 mr-1 inline-block"
                           viewBox="0 0 512 512"
                           fill="currentColor"
                         >
@@ -1665,7 +1691,7 @@ export const MapView = forwardRef(
                       ) : routeInfo.total.mode === "TRANSIT" ? (
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
-                          className="h-3.5 w-3.5 mr-1 inline-block"
+                          className="h-4 w-4 sm:h-3.5 sm:w-3.5 mr-1 inline-block"
                           viewBox="0 0 24 24"
                           fill="currentColor"
                         >
@@ -1674,7 +1700,7 @@ export const MapView = forwardRef(
                       ) : (
                         <svg
                           xmlns="http://www.w3.org/2000/svg"
-                          className="h-3.5 w-3.5 mr-1 inline-block"
+                          className="h-4 w-4 sm:h-3.5 sm:w-3.5 mr-1 inline-block"
                           viewBox="0 0 24 24"
                           fill="currentColor"
                         >
