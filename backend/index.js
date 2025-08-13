@@ -1,5 +1,4 @@
 require("dotenv").config();
-const config = require("./config.json");
 const mongoose = require("mongoose");
 const multer = require('multer');
 const express = require("express");
@@ -10,7 +9,7 @@ const { authentificateToken } = require("./utilities");
 const User = require("./models/user.model");
 const Note = require("./models/note.model");
 
-mongoose.connect(config.connectionString)
+mongoose.connect(process.env.MONGODB_CONNECTION_STRING)
   .then(() => console.log("MongoDB connected successfully."))
   .catch(err => console.error("MongoDB connection error:", err));
 
@@ -533,8 +532,9 @@ conn.once('open', () => {
   });
 
 
-  app.listen(8000, () => {
-    console.log("Server listening on port 8000");
+  const PORT = process.env.PORT || 8000;
+  app.listen(PORT, () => {
+    console.log(`Server listening on port ${PORT}`);
   });
 
 }); 
