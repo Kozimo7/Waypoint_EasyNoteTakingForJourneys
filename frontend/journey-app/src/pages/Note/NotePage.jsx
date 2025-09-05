@@ -1759,12 +1759,13 @@ const NotePage = () => {
                     
                     {/* Location suggestions and pickers */}
                     {showLocationSuggestions && locationSuggestions.length > 0 && (
-                      <div className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto max-w-[90vw]"
+                      <div className="fixed z-50 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto max-w-[90vw] border border-slate-200 dark:border-slate-600"
                         style={{
                           top: `${cursorCoordinates.top}px`,
                           left: `${Math.min(cursorCoordinates.left, window.innerWidth - 280)}px`,
                           maxHeight: "150px",
                           width: "250px",
+                          pointerEvents: "auto",
                         }}
                       >
                         {locationSuggestions.map((suggestion, index) => (
@@ -1772,6 +1773,7 @@ const NotePage = () => {
                             key={suggestion.place_id || suggestion.id || `suggestion-${index}`}
                             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-600 cursor-pointer border-b border-slate-100 dark:border-slate-600 last:border-0 flex items-center"
                             onClick={() => selectLocationSuggestion(suggestion)}
+                            style={{ pointerEvents: "auto" }}
                           >
                             {suggestionType === "location" && <MdOutlineLocationOn className="mr-2 text-blue-500 flex-shrink-0" />}
                             {suggestionType === "date" && <MdOutlineCalendarToday className="mr-2 text-orange-500 flex-shrink-0" />}
@@ -1855,7 +1857,8 @@ const NotePage = () => {
                         <MdAttachFile className="text-sm" />
                         Add Files
                       </>
-                    )}
+                    )
+                  }
                   </button>
                   
                   <input
@@ -2101,12 +2104,13 @@ const NotePage = () => {
                         {showLocationSuggestions &&
                           locationSuggestions.length > 0 && (
                             <div
-                              className="fixed z-10 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto"
+                              className="fixed z-50 bg-white dark:bg-slate-700 shadow-lg rounded-md overflow-y-auto border border-slate-200 dark:border-slate-600"
                               style={{
                                 top: `${cursorCoordinates.top}px`,
                                 left: `${cursorCoordinates.left}px`,
                                 maxHeight: "200px",
                                 width: "280px",
+                                pointerEvents: "auto",
                               }}
                             >
                               {locationSuggestions.map((suggestion, index) => (
@@ -2120,6 +2124,7 @@ const NotePage = () => {
                                   onClick={() =>
                                     selectLocationSuggestion(suggestion)
                                   }
+                                  style={{ pointerEvents: "auto" }}
                                 >
                                   {suggestionType === "location" && (
                                     <MdOutlineLocationOn className="mr-2 text-blue-500" />
