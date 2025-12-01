@@ -119,7 +119,7 @@ const NoteCard = ({
         if (savedEvents) {
           const parsedEvents = JSON.parse(savedEvents);
           if (parsedEvents && parsedEvents.length > 0) {
-            // If we found events, update state here
+            // If we found events, update state here 
           }
         }
       } catch (error) {

@@ -485,7 +485,7 @@ conn.once('open', () => {
     }
   });
 
-  // Delete an attachment
+  // Delete an attachment 
   app.delete('/notes/:noteId/attachments/:fileId', authentificateToken, async (req, res) => {
     if (!gridfsBucket) {
       console.error("Delete attachment error: GridFSBucket not available.");
