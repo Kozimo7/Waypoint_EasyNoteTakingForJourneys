@@ -1,3 +1,8 @@
+const buffer = require("buffer");
+if (!buffer.SlowBuffer) {
+  buffer.SlowBuffer = buffer.Buffer;
+}
+
 const jwt = require("jsonwebtoken");
 
 function authentificateToken(req, res, next) {

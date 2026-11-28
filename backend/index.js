@@ -1,3 +1,8 @@
+const buffer = require("buffer");
+if (!buffer.SlowBuffer) {
+  buffer.SlowBuffer = buffer.Buffer;
+}
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const multer = require('multer');
