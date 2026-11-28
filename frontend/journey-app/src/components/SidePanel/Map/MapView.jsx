@@ -6,6 +6,7 @@ import React, {
   forwardRef,
   useImperativeHandle,
 } from "react";
+import { getPhotoUrl } from "../../../utils/photoUtils";
 import {
   GoogleMap,
   useJsApiLoader,
@@ -1291,7 +1292,7 @@ export const MapView = forwardRef(
                           selectedMarker.photo.getUrl 
                             ? selectedMarker.photo.getUrl({ maxWidth: 300, maxHeight: 200 })
                             : selectedMarker.photo.photoReference 
-                              ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=300&photo_reference=${selectedMarker.photo.photoReference}&key=${import.meta.env.VITE_GOOGLE_MAPS_API}` 
+                              ? getPhotoUrl(selectedMarker.photo.photoReference, 300)
                               : null
                         }
                         alt={selectedMarker.name || selectedMarker.locationName}

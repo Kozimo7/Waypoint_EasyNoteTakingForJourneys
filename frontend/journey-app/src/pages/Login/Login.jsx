@@ -29,12 +29,15 @@ const Login = () => {
 
     //Login API
     try {
-      const response = await axiosInstance.post("/login", {
+      const response = await axiosInstance.post("/api/auth/login", {
         email: email,
         password: password,
       });
       if (response.data && response.data.accessToken) {
         localStorage.setItem("token", response.data.accessToken);
+        if (response.data.refreshToken) {
+          localStorage.setItem("refreshToken", response.data.refreshToken);
+        }
         navigate("/dashboard");
       } else {
         setError("Authentication error. Please contact support.");
@@ -56,8 +59,8 @@ const Login = () => {
     <>
       <Navbar />
 
-      <div className="flex items-center justify-center mt-8 sm:mt-16 lg:mt-28 px-4">
-        <div className="w-full max-w-sm sm:max-w-md lg:w-96 px-4 sm:px-6 lg:px-7 py-8 sm:py-10 border rounded bg-white dark:bg-slate-800 dark:border-slate-700 shadow-sm">
+      <div className="flex items-center justify-center mt-8 sm:mt-16 lg:mt-24 px-4">
+        <div className="w-full max-w-sm sm:max-w-md lg:w-96 px-6 sm:px-8 py-8 sm:py-10 border rounded-2xl bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 shadow-lg">
           <form onSubmit={handleLogin}>
             <h4 className="text-xl sm:text-2xl mb-6 sm:mb-7 dark:text-white text-center">Login</h4>
 

@@ -1,5 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap'); 
-
+@import url('https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,31 +6,36 @@
 
 @layer base {
   html {
-    font-family: "Poppins", "sans-serif";
+    font-family: "Poppins", "Roboto", sans-serif;
+    scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-[rgba(117,196,245,0.29)] dark:bg-slate-900 transition-colors;
+    @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    @apply bg-primary/20 text-slate-900 dark:text-white;
   }
 }
 
 @layer components {
   .input-box {
-    @apply w-full text-sm bg-transparent border-[1.5px] px-5 py-3 rounded mb-4 outline-none dark:text-white dark:border-slate-700;
+    @apply w-full min-h-[44px] text-sm bg-white dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 px-4 py-2.5 rounded-xl mb-4 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 dark:text-white placeholder:text-slate-400;
   }
 
   .btn-primary {
-    @apply w-full text-sm bg-primary text-white p-2 rounded my-1 hover:bg-blue-600;
+    @apply w-full min-h-[44px] text-sm font-medium bg-primary text-white px-4 py-2.5 rounded-xl my-1 hover:bg-blue-600 active:scale-[0.99] transition;
   }
 
   .icon-btn {
-    @apply text-xl text-slate-400 dark:text-slate-600 cursor-pointer hover:text-primary dark:hover:text-primary;
+    @apply text-xl text-slate-400 dark:text-slate-500 cursor-pointer hover:text-primary dark:hover:text-primary transition-colors;
   }
 
   .input-label {
-    @apply text-xs text-slate-400 dark:text-slate-300;
+    @apply text-xs font-medium text-slate-500 dark:text-slate-400;
   }
 }
 
@@ -48,36 +52,37 @@
   opacity: 0;
 }
 
-.dark ::-webkit-scrollbar {
-  width: 8px;
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-.dark ::-webkit-scrollbar-track {
-  background: #334155;
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.5);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.7);
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background-color: #475569;
-  border-radius: 6px;
+  background-color: rgba(71, 85, 105, 0.7);
 }
 
 .dark ::-webkit-scrollbar-thumb:hover {
-  background-color: #64748b;
+  background-color: rgba(100, 116, 139, 0.9);
 }
 
-/* Mobile optimizations */
 @media (max-width: 768px) {
   .touch-manipulation {
     touch-action: manipulation;
   }
-  
-  /* Improve touch targets */
-  button, [role="button"], .icon-btn {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  
-  /* Better scrolling on mobile */
+
   .overflow-y-auto {
     -webkit-overflow-scrolling: touch;
   }

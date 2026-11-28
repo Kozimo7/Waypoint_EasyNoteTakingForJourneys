@@ -114,7 +114,7 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-slate-800 rounded-lg shadow-md">
+    <div className="flex flex-col h-full bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
       {/* Chat Header */}
       <div className="flex justify-between items-center p-3 border-b dark:border-slate-700">
         <div className="flex items-center">
@@ -158,12 +158,12 @@ const ChatView = ({ onExportToNote, noteId = 'global' }) => {
             >
               <div className="relative">
                 <div 
-                  className={`inline-block max-w-3/4 p-3 rounded-lg ${
+                  className={`inline-block max-w-[85%] p-3.5 rounded-2xl text-sm ${
                     msg.sender === 'user' 
-                      ? 'bg-primary text-white rounded-tr-none' 
+                      ? 'bg-primary text-white rounded-tr-sm' 
                       : msg.isError 
-                        ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200 rounded-tl-none' 
-                        : 'bg-gray-100 text-gray-800 dark:bg-slate-700 dark:text-gray-200 rounded-tl-none'
+                        ? 'bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 rounded-tl-sm' 
+                        : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100 rounded-tl-sm'
                   }`}
                 >
                   <div className="whitespace-pre-wrap relative pb-6">

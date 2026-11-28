@@ -619,8 +619,8 @@ const CalendarPage = () => {
     <div className="flex flex-col h-screen">
       <Navbar userInfo={userInfo} pageTitle="Travel Timeline" />
 
-      <div className="flex-1 p-4 bg-slate-100 dark:bg-slate-900 overflow-hidden">
-        <div className="bg-white dark:bg-slate-800 rounded-lg shadow-lg p-4 h-full">
+      <div className="flex-1 p-3 sm:p-5 overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-3 sm:p-5 h-full">
           {isLoading ? (
             <div className="flex justify-center items-center h-full">
               <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
@@ -737,7 +737,7 @@ const CalendarPage = () => {
                   Create notes with date tags (!date{'{'}date{'}'}) to see your travel timeline on this calendar.
                 </p>
                 <button 
-                  className="mt-6 bg-primary hover:bg-blue-600 text-white py-2 px-4 rounded-md"
+                  className="mt-6 min-h-[44px] bg-primary hover:bg-blue-600 text-white font-medium py-2.5 px-5 rounded-xl transition"
                   onClick={() => navigate('/note/new')}
                 >
                   Create New Note

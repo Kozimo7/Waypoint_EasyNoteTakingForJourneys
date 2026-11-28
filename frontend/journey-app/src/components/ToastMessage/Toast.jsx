@@ -38,18 +38,18 @@ const Toast = ({ isShown, message, type, onClose }) => {
 
   const bgColor =
     type === "delete"
-      ? "bg-red-100 dark:bg-red-900/30"
-      : "bg-slate-100 dark:bg-slate-700";
+      ? "bg-rose-50 dark:bg-rose-950/80 border-rose-200 dark:border-rose-800"
+      : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800";
 
   return (
     <div
-      className={`${bgColor} border dark:border-slate-600 shadow-lg rounded-md px-4 py-3 min-w-[300px] flex items-center justify-between transition-all`}
+      className={`${bgColor} border shadow-lg rounded-xl px-4 py-3 min-w-[280px] sm:min-w-[300px] flex items-center justify-between gap-3 transition-all`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         {getIcon()}
-        <span className="text-slate-600 dark:text-white">{message}</span>
+        <span className="text-sm font-medium text-slate-700 dark:text-slate-100">{message}</span>
       </div>
-      <button onClick={onClose}>
+      <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
         <MdClose className="text-slate-400 dark:text-slate-500" />
       </button>
     </div>

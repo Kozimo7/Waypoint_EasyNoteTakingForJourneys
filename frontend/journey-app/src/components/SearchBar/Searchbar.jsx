@@ -15,7 +15,7 @@ const SearchBar = ({ value, onChange, handleSearch, onClearSearch }) => {
   };
 
   return (
-    <div className="w-full flex items-center px-3 sm:px-4 bg-slate-100 dark:bg-slate-700 rounded-md">
+    <div className="w-full flex items-center px-3.5 sm:px-4 bg-slate-100/90 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-xl focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary transition">
       <FaMagnifyingGlass
         className="text-slate-400 dark:text-slate-300 mr-2 flex-shrink-0"
       />

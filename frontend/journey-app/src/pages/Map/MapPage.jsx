@@ -111,17 +111,15 @@ const MapPage = () => {
     <div className="flex flex-col h-screen">
       <Navbar userInfo={userInfo} pageTitle="Travel Maps" />
 
-      <div className="container mx-auto px-4 py-6 flex-1">
-        {/* Map container with styling similar to NotePage */}
-        <div className="bg-white dark:bg-slate-800 rounded-xl shadow-lg p-4 h-full relative">
+      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 flex-1">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm p-3 sm:p-4 h-full relative">
           {isLoading ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-800/80 z-10 rounded-xl">
-              <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-primary"></div>
+            <div className="absolute inset-0 flex items-center justify-center bg-white/80 dark:bg-slate-900/80 z-10 rounded-2xl">
+              <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
             </div>
           ) : null}
 
-          {/* Map with rounded corners to match container */}
-          <div className="h-full rounded-lg overflow-hidden">
+          <div className="h-full rounded-xl overflow-hidden">
             <MapView 
               ref={mapViewRef}
               content={notes.map(note => note.content).join('\n')}
@@ -136,8 +134,8 @@ const MapPage = () => {
           
           {/* Floating panel with note count */}
           {notesWithLocations.length > 0 && (
-            <div className="absolute top-6 left-6 bg-white dark:bg-slate-700 shadow-lg rounded-lg p-3 z-10">
-              <p className="text-sm font-medium text-slate-700 dark:text-white">
+            <div className="absolute top-6 left-6 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-200 dark:border-slate-700 shadow-md rounded-xl px-3.5 py-2 z-10">
+              <p className="text-sm font-medium text-slate-700 dark:text-white tabular-nums">
                 {notesWithLocations.length} notes
               </p>
             </div>

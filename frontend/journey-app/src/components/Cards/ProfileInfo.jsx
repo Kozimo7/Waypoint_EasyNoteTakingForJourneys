@@ -45,9 +45,9 @@ const ProfileInfo = ({ userInfo, onLogout }) => {
     return ReactDOM.createPortal(
       <div 
         ref={dropdownRef}
-        className="fixed p-4 sm:p-5 w-64 sm:w-72 bg-white dark:bg-slate-800 dark:border-slate-700 border rounded-md shadow-lg"
+        className="fixed p-4 sm:p-5 w-64 sm:w-72 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 border rounded-2xl shadow-xl"
         style={{
-          top: `${dropdownPosition.top + 5}px`,
+          top: `${dropdownPosition.top + 8}px`,
           right: `${dropdownPosition.right}px`,
           zIndex: 99999
         }}
@@ -66,7 +66,7 @@ const ProfileInfo = ({ userInfo, onLogout }) => {
         </div>
 
         <button
-          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 sm:py-2 bg-slate-100 dark:bg-slate-700 dark:text-white dark:hover:bg-slate-600 rounded hover:bg-slate-200 text-sm sm:text-base touch-manipulation"
+          className="w-full min-h-[40px] flex items-center justify-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700 rounded-xl font-medium hover:bg-slate-200 text-sm transition touch-manipulation"
           onClick={onLogout}
         >
           <MdLogout /> Logout

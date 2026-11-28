@@ -23,6 +23,7 @@ import TimePicker from "../../components/Pickers/TimePicker";
 import MapView from "../../components/SidePanel/Map/MapView";
 import CalendarView from "../../components/SidePanel/Calendar/CalendarView";
 import ChatView from "../../components/SidePanel/Chat/ChatView";
+import ItineraryView from "../../components/SidePanel/Itinerary/ItineraryView";
 import { getWeatherForecast } from "../../services/weatherService";
 import { isWithinBusinessHours } from "../../utils/timeUtils";
 
@@ -1567,10 +1568,10 @@ const NotePage = () => {
       {/* Mobile Layout */}
       <div className="md:hidden flex flex-col h-[calc(100vh-64px)]">
         {/* Mobile Tabs - Always Visible */}
-        <div className="bg-white dark:bg-slate-800 mx-2 mt-2 rounded-lg shadow">
-          <div className="flex border-b dark:border-slate-700">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 mx-2 mt-2 rounded-xl shadow-sm">
+          <div className="flex overflow-x-auto border-b dark:border-slate-700">
             <button
-              className={`flex-1 py-2 text-center font-medium text-sm ${
+              className={`flex-1 min-w-[68px] py-3 px-2 whitespace-nowrap text-center font-medium text-xs sm:text-sm ${
                 activeTab === "note"
                   ? "text-primary border-b-2 border-primary"
                   : "text-slate-500 dark:text-slate-400"
@@ -1580,7 +1581,17 @@ const NotePage = () => {
               Note
             </button>
             <button
-              className={`flex-1 py-2 text-center font-medium text-sm ${
+              className={`flex-1 min-w-[76px] py-3 px-2 whitespace-nowrap text-center font-medium text-xs sm:text-sm ${
+                activeTab === "itinerary"
+                  ? "text-primary border-b-2 border-primary"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+              onClick={() => setActiveTab("itinerary")}
+            >
+              Itinerary
+            </button>
+            <button
+              className={`flex-1 min-w-[64px] py-3 px-2 whitespace-nowrap text-center font-medium text-xs sm:text-sm ${
                 activeTab === "map"
                   ? "text-primary border-b-2 border-primary"
                   : "text-slate-500 dark:text-slate-400"
@@ -1590,7 +1601,7 @@ const NotePage = () => {
               Map
             </button>
             <button
-              className={`flex-1 py-2 text-center font-medium text-sm ${
+              className={`flex-1 min-w-[76px] py-3 px-2 whitespace-nowrap text-center font-medium text-xs sm:text-sm ${
                 activeTab === "calendar"
                   ? "text-primary border-b-2 border-primary"
                   : "text-slate-500 dark:text-slate-400"
@@ -1600,7 +1611,7 @@ const NotePage = () => {
               Calendar
             </button>
             <button
-              className={`flex-1 py-2 text-center font-medium text-sm ${
+              className={`flex-1 min-w-[64px] py-3 px-2 whitespace-nowrap text-center font-medium text-xs sm:text-sm ${
                 activeTab === "chat"
                   ? "text-primary border-b-2 border-primary"
                   : "text-slate-500 dark:text-slate-400"
@@ -1613,7 +1624,7 @@ const NotePage = () => {
         </div>
 
         {/* Tab Content - Full Screen */}
-        <div className="flex-1 bg-white dark:bg-slate-800 mx-2 my-2 rounded-lg shadow overflow-hidden">
+        <div className="flex-1 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 mx-2 my-2 rounded-xl shadow-sm overflow-hidden">
           <div className="p-3 sm:p-4 h-full flex flex-col">
             {/* Note Tab Content */}
             {activeTab === "note" && (
@@ -1980,15 +1991,22 @@ const NotePage = () => {
                 />
               </div>
             )}
+
+            {/* Itinerary Tab Content */}
+            {activeTab === "itinerary" && (
+              <div className="h-full">
+                <ItineraryView noteId={id} content={content} onExportToNote={handleExportToChatResponse} />
+              </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* Desktop Layout */}
-      <div className="hidden md:flex flex-col px-2 h-[calc(100vh-64px)] pt-5">
+      <div className="hidden md:flex flex-col px-2 h-[calc(100vh-64px)] pt-4">
         <div
           ref={splitPaneRef}
-          className="flex flex-1 bg-white dark:bg-slate-800 mx-4 mb-3 rounded-lg shadow overflow-hidden"
+          className="flex flex-1 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 mx-4 mb-3 rounded-2xl shadow-sm overflow-hidden"
         >
           <div
             className="overflow-auto flex flex-col h-full"
@@ -2335,7 +2353,7 @@ const NotePage = () => {
           </div>
 
           <div
-            className="w-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 cursor-col-resize flex items-center justify-center"
+            className="w-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-primary/30 dark:hover:bg-primary/40 cursor-col-resize flex items-center justify-center transition-colors"
             onMouseDown={() => setIsDragging(true)}
           >
             <MdDragHandle className="text-slate-400 dark:text-slate-500" />
@@ -2346,6 +2364,17 @@ const NotePage = () => {
             style={{ width: `${100 - splitPosition}%` }}
           >
             <div className="flex border-b dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800 z-10">
+              <button
+                className={`flex-1 py-3 text-center font-medium text-sm ${
+                  activeTab === "itinerary"
+                    ? "text-primary border-b-2 border-primary"
+                    : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+                }`}
+                onClick={() => setActiveTab("itinerary")}
+              >
+                Itinerary
+              </button>
+
               <button
                 className={`flex-1 py-3 text-center font-medium text-sm ${
                   activeTab === "map"
@@ -2407,6 +2436,11 @@ const NotePage = () => {
                     onExportToNote={handleExportToChatResponse} 
                     noteId={id !== 'new' ? id : 'new-note'} 
                   />
+                </div>
+              )}
+              {activeTab === "itinerary" && (
+                <div className="h-[calc(100vh-180px)]">
+                  <ItineraryView noteId={id} content={content} onExportToNote={handleExportToChatResponse} />
                 </div>
               )}
             </div>

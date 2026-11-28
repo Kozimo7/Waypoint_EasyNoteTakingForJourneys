@@ -166,9 +166,9 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
   };
 
   return (
-    <div className="bg-white dark:bg-slate-800 transition-colors">
+    <div className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors">
       {/* Desktop Layout */}
-      <div className="hidden md:flex items-center justify-between px-6 py-2 drop-shadow">
+      <div className="hidden md:flex items-center justify-between px-6 py-2.5">
         {/* Logo section */}
         <div className="flex-shrink-0">
           <Link 
@@ -194,7 +194,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
                 {isHomePage && (
                   <button
                     onClick={handleMapClick}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-md transition-colors"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-800/40 text-blue-600 dark:text-blue-400 rounded-xl font-medium transition-colors"
                     title="View Map"
                   >
                     <MdMap className="text-lg" />
@@ -222,7 +222,7 @@ const Navbar = ({ userInfo, onSearchNotes, handleClearSearch, searchValue, onSor
                 {isHomePage && (
                   <button
                     onClick={handleCalendarClick}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-md transition-colors"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-orange-50 hover:bg-orange-100 dark:bg-orange-900/30 dark:hover:bg-orange-800/40 text-orange-600 dark:text-orange-400 rounded-xl font-medium transition-colors"
                     title="View Calendar"
                   >
                     <MdCalendarMonth className="text-lg" />

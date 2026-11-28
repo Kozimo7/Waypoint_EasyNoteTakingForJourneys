@@ -332,7 +332,7 @@ const sortNotes = (notes, type) => {
       </div>
 
       <button
-        className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 fixed right-4 sm:right-6 lg:right-10 bottom-4 sm:bottom-6 lg:bottom-10 shadow-lg z-40"
+        className="w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center rounded-2xl bg-primary hover:bg-blue-600 fixed right-4 sm:right-6 lg:right-10 bottom-4 sm:bottom-6 lg:bottom-10 shadow-lg hover:shadow-xl hover:scale-[1.03] active:scale-[0.98] transition-all z-40"
         onClick={() => navigate("/note/new")}
       >
         <MdAdd className="text-white text-[28px] sm:text-[32px]" />

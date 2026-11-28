@@ -59,10 +59,10 @@ const AttachmentViewerModal = ({ isOpen, onClose, attachment }) => {
   const isPdf = attachment.contentType === 'application/pdf';
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-60 p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
       <div
         ref={modalRef}
-        className={`bg-white dark:bg-slate-800 rounded-lg flex flex-col overflow-hidden ${
+        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden ${
           isPdf 
             ? 'w-[90vw] h-[90vh] max-w-[1200px]' // Larger size for PDFs
             : 'w-full max-w-3xl max-h-[90vh]'    // Original size for other files

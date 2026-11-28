@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { IoClose } from "react-icons/io5";
+import { getPhotoUrl } from "../../utils/photoUtils";
 import {
   FaGlobe,
   FaPhone,
@@ -135,12 +136,12 @@ const LocationModal = ({ isOpen, onClose, location }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
       <div 
         ref={modalRef}
-        className="bg-white dark:bg-slate-800 rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
       >
-        <div className="sticky top-0 z-10 flex justify-between items-center p-4 border-b dark:border-slate-700 bg-white dark:bg-slate-800">
+        <div className="sticky top-0 z-10 flex justify-between items-center p-4 border-b border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
           <h2 className="text-xl font-medium dark:text-white">
             {loading
               ? "Loading location details..."
@@ -169,7 +170,7 @@ const LocationModal = ({ isOpen, onClose, location }) => {
                       placeDetails.photos[0].getUrl ? 
                         placeDetails.photos[0].getUrl({ maxWidth: 800, maxHeight: 400 }) :
                         placeDetails.photos[0].photoReference ? 
-                          `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=${placeDetails.photos[0].photoReference}&key=${import.meta.env.VITE_GOOGLE_MAPS_API}` :
+                          getPhotoUrl(placeDetails.photos[0].photoReference, 800) :
                           null
                     }
                     alt={placeDetails.name}
